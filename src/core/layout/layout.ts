@@ -152,7 +152,7 @@ export function layout(plan: PlanReading, g: TrackGraph): Drawing {
  * Reads the drawing's own points, so it works the same on a mirrored drawing.
  * A ft beyond the track's bounds carries the last stretch straight on.
  */
-export function pointAt(d: Drawing, g: TrackGraph, p: Pos): { at: DrawPoint; tangent: Tangent } {
+export function pointAt(d: Drawing, _graph: TrackGraph, p: Pos): { at: DrawPoint; tangent: Tangent } {
   const t = d.tracks.find((x) => x.id === p.track);
   const first = t?.points[0];
   const last = t?.points[t.points.length - 1];

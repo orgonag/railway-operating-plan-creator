@@ -1,0 +1,126 @@
+{
+  "format": "railway-slides-1",
+  "canvasWidth": 9600,
+  "title": "First move • Leave two cars and pick them up",
+  "tracks": [
+    { "id": "main", "a": {"x": 80, "y": 380}, "b": {"x": 1120, "y": 380} },
+    { "id": "branch", "turnout": "switch", "a": {"x": 340, "y": 380}, "b": {"x": 420, "y": 320} },
+    { "id": "exit", "turnout": "switch", "a": {"x": 420, "y": 320}, "b": {"x": 540, "y": 320} },
+    { "id": "siding", "a": {"x": 540, "y": 320}, "b": {"x": 920, "y": 320} }
+  ],
+  "labels": [],
+  "slides": [
+    {
+      "id": "step-1",
+      "title": "Track layout",
+      "text": "The main track runs along the bottom. The shorter track above it is the siding.",
+      "units": [],
+      "annotations": [],
+      "pauseSeconds": 1
+    },
+    {
+      "id": "step-2",
+      "title": "Place the train",
+      "text": "Start with the red locomotive and three loaded cars on the main track.",
+      "pauseSeconds": 1,
+      "units": [
+        { "id": "loco", "cut": "engine", "kind": "loco", "x": 266, "y": 380, "angle": 0, "flipped": false },
+        { "id": "first", "cut": "cars", "kind": "loaded", "x": 220, "y": 380, "angle": 0, "flipped": false },
+        { "id": "second", "cut": "cars", "kind": "loaded", "x": 174, "y": 380, "angle": 0, "flipped": false },
+        { "id": "third", "cut": "cars", "kind": "loaded", "x": 128, "y": 380, "angle": 0, "flipped": false }
+      ],
+      "annotations": []
+    },
+    {
+      "id": "step-3",
+      "title": "Move onto the siding",
+      "text": "Move the whole train halfway along the siding. Leave room on the right.",
+      "pauseSeconds": 1,
+      "units": [
+        { "id": "loco", "cut": "engine", "kind": "loco", "x": 670, "y": 320, "angle": 0, "flipped": false },
+        { "id": "first", "cut": "cars", "kind": "loaded", "x": 624, "y": 320, "angle": 0, "flipped": false },
+        { "id": "second", "cut": "cars", "kind": "loaded", "x": 578, "y": 320, "angle": 0, "flipped": false },
+        { "id": "third", "cut": "cars", "kind": "loaded", "x": 532, "y": 320, "angle": 0, "flipped": false }
+      ],
+      "annotations": [],
+      "motion": {
+        "ids": ["loco", "first", "second", "third"],
+        "path": [{"x": 266, "y": 380}, {"x": 340, "y": 380}, {"x": 420, "y": 320}, {"x": 670, "y": 320}],
+        "approaches": {
+          "first": [{"x": 220, "y": 380}, {"x": 266, "y": 380}],
+          "second": [{"x": 174, "y": 380}, {"x": 266, "y": 380}],
+          "third": [{"x": 128, "y": 380}, {"x": 266, "y": 380}]
+        },
+        "offsets": { "loco": 0 },
+        "railPath": [{"x": 266, "y": 380}, {"x": 340, "y": 380}, {"x": 420, "y": 320}, {"x": 670, "y": 320}]
+      }
+    },
+    {
+      "id": "step-4",
+      "title": "Leave two cars behind",
+      "text": "Only the locomotive and the nearest car move to the right. The other two cars stay parked.",
+      "pauseSeconds": 1,
+      "units": [
+        { "id": "loco", "cut": "engine", "kind": "loco", "x": 860, "y": 320, "angle": 0, "flipped": false },
+        { "id": "first", "cut": "cars", "kind": "loaded", "x": 814, "y": 320, "angle": 0, "flipped": false },
+        { "id": "second", "cut": "cars", "kind": "loaded", "x": 578, "y": 320, "angle": 0, "flipped": false },
+        { "id": "third", "cut": "cars", "kind": "loaded", "x": 532, "y": 320, "angle": 0, "flipped": false }
+      ],
+      "annotations": [],
+      "motion": {
+        "ids": ["loco", "first"],
+        "path": [{"x": 670, "y": 320}, {"x": 860, "y": 320}],
+        "approaches": { "first": [{"x": 624, "y": 320}, {"x": 670, "y": 320}] },
+        "offsets": { "loco": 0 },
+        "railPath": [{"x": 670, "y": 320}, {"x": 860, "y": 320}]
+      }
+    },
+    {
+      "id": "step-5",
+      "title": "Go back for the parked cars",
+      "text": "Move the locomotive and one car back beside the parked pair.",
+      "pauseSeconds": 1,
+      "units": [
+        { "id": "loco", "cut": "engine", "kind": "loco", "x": 670, "y": 320, "angle": 0, "flipped": false },
+        { "id": "first", "cut": "cars", "kind": "loaded", "x": 624, "y": 320, "angle": 0, "flipped": false },
+        { "id": "second", "cut": "cars", "kind": "loaded", "x": 578, "y": 320, "angle": 0, "flipped": false },
+        { "id": "third", "cut": "cars", "kind": "loaded", "x": 532, "y": 320, "angle": 0, "flipped": false }
+      ],
+      "annotations": [],
+      "motion": {
+        "ids": ["loco", "first"],
+        "path": [{"x": 860, "y": 320}, {"x": 670, "y": 320}],
+        "approaches": {},
+        "offsets": { "loco": 0, "first": 46 },
+        "continuation": [{"x": 670, "y": 320}, {"x": 540, "y": 320}],
+        "railPath": [{"x": 860, "y": 320}, {"x": 670, "y": 320}]
+      }
+    },
+    {
+      "id": "step-6",
+      "title": "Return to the main track",
+      "text": "Bring the locomotive and all three cars back to their starting positions.",
+      "pauseSeconds": 1,
+      "units": [
+        { "id": "loco", "cut": "engine", "kind": "loco", "x": 266, "y": 380, "angle": 0, "flipped": false },
+        { "id": "first", "cut": "cars", "kind": "loaded", "x": 220, "y": 380, "angle": 0, "flipped": false },
+        { "id": "second", "cut": "cars", "kind": "loaded", "x": 174, "y": 380, "angle": 0, "flipped": false },
+        { "id": "third", "cut": "cars", "kind": "loaded", "x": 128, "y": 380, "angle": 0, "flipped": false }
+      ],
+      "annotations": [],
+      "motion": {
+        "ids": ["loco", "first", "second", "third"],
+        "path": [{"x": 670, "y": 320}, {"x": 420, "y": 320}, {"x": 340, "y": 380}, {"x": 266, "y": 380}],
+        "approaches": {},
+        "offsets": { "loco": 0, "first": 46, "second": 92, "third": 138 },
+        "continuation": [{"x": 266, "y": 380}, {"x": 80, "y": 380}],
+        "railPath": [{"x": 670, "y": 320}, {"x": 420, "y": 320}, {"x": 340, "y": 380}, {"x": 266, "y": 380}]
+      }
+    }
+  ],
+  "tool": {
+    "name": "Railway Operating Plan Creator",
+    "author": "Orgo Nag",
+    "disclaimer": "This is a visual drawing and communication tool only. It does not provide engineering advice, certify a design, or calculate or confirm track capacity, clearances, equipment fit, or safe operating conditions. Drawings and animations are illustrative only. They do not replace qualified engineering review, railway operating rules, or site-specific safety procedures. Users are responsible for verifying their plans before putting them into practice."
+  }
+}

@@ -3,7 +3,6 @@ import {
   blank,
   nextSlide,
   moveSlide,
-  copy,
   drawingBounds,
   type Deck,
 } from "../../src/storyboard/model";
@@ -103,10 +102,11 @@ test("typing survives Escape, immediate reload, and a single click to another st
     ["Plan title", "Saved title"],
     ["Step title", "Saved layout title"],
     ["Step instructions", "Instructions preserved on Escape"],
-  ]) {
-    await page.getByLabel(label, { exact: true }).fill(value!);
+  ] as const) {
+    const field = page.getByLabel(label, { exact: true });
+    await field.fill(value);
     await page.keyboard.press("Escape");
-    await expect(page.getByLabel(label!, { exact: true })).toHaveValue(value!);
+    await expect(field).toHaveValue(value);
   }
   await expect
     .poll(async () => (await data(page)).slides[0].text)

@@ -19,7 +19,7 @@ import { createPlayer, type Player } from "../player/player";
 import type { DrawPoint } from "../core/layout/layout";
 import { fitPxPerFt, renderDrawing, renderOptions, renderSprites, frameOf, toScreen, type RenderOptions } from "../render/render";
 import { attachCarTools } from "./carTools";
-import { button, clear, closeDialog, el, showDialog } from "./dom";
+import { button, closeDialog, el, showDialog } from "./dom";
 import { attachExportTools } from "./exportTools";
 import { attachKeys } from "./keys";
 import { compute, stepIndexOf, type Computed, type EditorState, type Selection } from "./model";
