@@ -867,6 +867,53 @@ export function pageSize(deck: Pick<Deck, "canvasWidth">): {
   const width = deck.canvasWidth ?? 1200;
   return { width, height: (width * 700) / 1200 };
 }
+/** Widen a close-up only if the moving equipment would leave the preview.
+ * Sample once on play, including the cars on either side of the dragged unit.
+ */
+export function previewBounds(
+  before: Unit[],
+  motion: Motion,
+  view: Point & { width: number; height: number },
+) {
+  const ids = new Set(motion.ids);
+  const moving = before.filter((u) => ids.has(u.id));
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  const include = ({ x, y }: Point) => {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  };
+  motion.path.forEach(include);
+  for (let frame = 0; frame <= 60; frame++)
+    animatedUnits(moving, motion, frame / 60).forEach(include);
+  // Leave room for the rotated body and wheels, even on diagonal rails.
+  const margin = 26;
+  if (
+    left - margin >= view.x &&
+    top - margin >= view.y &&
+    right + margin <= view.x + view.width &&
+    bottom + margin <= view.y + view.height
+  )
+    return view;
+  const ratio = view.width / view.height;
+  const width = Math.max(
+    view.width,
+    right - left + 100,
+    (bottom - top + 100) * ratio,
+  );
+  const height = width / ratio;
+  return {
+    x: (left + right - width) / 2,
+    y: (top + bottom - height) / 2,
+    width,
+    height,
+  };
+}
+
 /** One content frame for every slide/export; the editor itself has no page edges. */
 export function drawingBounds(
   deck: Deck,

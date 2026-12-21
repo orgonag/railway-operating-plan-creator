@@ -63,7 +63,7 @@ For example, box-select five cars from a cut of ten, add the locomotive with Shi
 
 ![The dashed path follows the turnout onto the siding.](images/03-create-movement.png)
 
-Use **Preview step** to watch the movement. Drag the slider to inspect any point in the move without saving a different position. Return it to 100% to continue editing. If the suggested route is wrong, choose **Edit path**, click waypoints on or off track along the route, and choose **Finish path**. **Reset path** restores the suggestion. **Clear movement** returns to the prior snapshot so you can start again.
+Use **Preview step** to watch the movement. When a close-up would hide moving cars, the preview temporarily reframes the route. Stopping or finishing the preview restores your editing view. Drag the slider to inspect any point in the move without saving a different position. Return it to 100% to continue editing. If the suggested route is wrong, choose **Edit path**, click waypoints on or off track along the route, and choose **Finish path**. **Reset path** restores the suggestion. **Clear movement** returns to the prior snapshot so you can start again.
 
 Each slide contains one continuous movement in one direction. **A reversal belongs on the next slide.** Add a title, instructions, arrows, or text to explain what happens. Continue adding steps until the service is complete.
 

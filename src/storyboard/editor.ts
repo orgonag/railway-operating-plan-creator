@@ -7,6 +7,7 @@ import {
   longestTrainTrack,
   examplePlan,
   drawingBounds,
+  previewBounds,
   turnoutTracks,
   validateTracks,
   pauseSeconds,
@@ -53,6 +54,7 @@ export function createStoryboard(root: HTMLElement): void {
   let scrubbing = false;
   let editingIndex = 0;
   let timeline: HTMLInputElement | undefined;
+  let beforePreview: typeof view | null = null;
   let editingView: typeof view | null = null;
   let store: PlanStore | undefined;
   let saveIssue = "";
@@ -393,6 +395,10 @@ export function createStoryboard(root: HTMLElement): void {
     if (!presentation) guide.textContent = text;
   }
   function cancel(): void {
+    if (beforePreview) {
+      view = beforePreview;
+      beforePreview = null;
+    }
     token++;
     playing = false;
     manual = null;
@@ -2563,6 +2569,17 @@ export function createStoryboard(root: HTMLElement): void {
     }
     if (!autoplay && (!slide().motion || index < 2)) return;
     cancel();
+    if (!autoplay && !presentation) {
+      const frame = previewBounds(
+        deck.slides[index - 1]!.units,
+        slide().motion!,
+        view,
+      );
+      if (frame !== view) {
+        beforePreview = view;
+        view = frame;
+      }
+    }
     playing = true;
     tool = "select";
     selected = [];
@@ -2592,7 +2609,7 @@ export function createStoryboard(root: HTMLElement): void {
           render();
           requestAnimationFrame(frame);
         } else {
-          playing = false;
+          cancel();
           render();
         }
       } else requestAnimationFrame(frame);

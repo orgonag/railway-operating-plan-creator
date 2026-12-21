@@ -58,6 +58,14 @@ export function welcome(
   const artwork = document.createElement("div");
   artwork.className = "tour-yard";
   artwork.setAttribute("aria-hidden", "true");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Keep position and rotation in the same coordinate system. A static
+  // translate on the animated group would also rotate around the SVG origin.
+  const carMotion = (i: number) => {
+    const start = 119 - 29 * i;
+    if (still) return `<g transform="translate(${start} 95)">`;
+    return `<g><animateMotion path="M${start} 95H145L202 43H${340 - 29 * i}" rotate="auto" dur="6s" repeatCount="indefinite" keyTimes="0;.13;.75;1" keyPoints="0;0;1;1" calcMode="linear"/>`;
+  };
   artwork.innerHTML = `<svg viewBox="0 0 440 142">
     <defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#36434c"/></pattern></defs>
     <rect width="440" height="142" fill="url(#dots)"/>
@@ -69,8 +77,7 @@ export function welcome(
     <g fill="#13191f" stroke="#eac575" stroke-width="2"><circle cx="145" cy="95" r="5"/><circle cx="123" cy="95" r="5"/></g>
     ${[0, 1, 2, 3]
       .map(
-        (i) => `<g transform="translate(${119 - 29 * i} 95)">
-      ${matchMedia("(prefers-reduced-motion: reduce)").matches ? "" : `<animateMotion path="M0 0H${26 + 29 * i}l57 -52H221" rotate="auto" dur="6s" repeatCount="indefinite" keyTimes="0;.13;.75;1" keyPoints="0;0;1;1" calcMode="linear"/>`}
+        (i) => `${carMotion(i)}
       <rect x="-12" y="-8" width="24" height="16" rx="3" fill="${i ? "#e8b453" : "#ed5946"}" stroke="#ffe3a3"/>
       <path d="M-8 9h4m8 0h4" stroke="#98a7b4" stroke-width="3"/>
       ${i ? '<path d="M-6-4v8m6-8v8m6-8v8" stroke="#a6752a"/>' : '<path d="M3-5 9 0 3 5Z" fill="white"/>'}
