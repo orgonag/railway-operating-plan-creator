@@ -440,6 +440,57 @@ export function animatedUnits(
     return { ...u, ...p, angle: u.angle + turn };
   });
 }
+/** Move starting equipment as a rigid selection, including its spacing across
+ * parallel tracks. A partial drag creates a separate cut for Step 2's +/−. */
+export function repositionUnits(
+  units: Unit[],
+  ids: string[],
+  anchor: Unit,
+  destination: { point: Point; angle: number },
+): Unit[] {
+  const turn = destination.angle - anchor.angle;
+  if (near(anchor, destination.point) && !turn) return units;
+  const radians = (turn * Math.PI) / 180;
+  const cos = Math.cos(radians),
+    sin = Math.sin(radians);
+  const moving = new Set(ids);
+  const stationaryCuts = new Set(
+    units.filter((u) => !moving.has(u.id)).map((u) => u.cut),
+  );
+  const splits = new Map<string, string>();
+  return units.map((u) => {
+    if (!moving.has(u.id)) return u;
+    if (stationaryCuts.has(u.cut) && !splits.has(u.cut))
+      splits.set(u.cut, id());
+    const dx = u.x - anchor.x,
+      dy = u.y - anchor.y;
+    return {
+      ...u,
+      cut: splits.get(u.cut) ?? u.cut,
+      x: destination.point.x + dx * cos - dy * sin,
+      y: destination.point.y + dx * sin + dy * cos,
+      angle: u.angle + turn,
+    };
+  });
+}
+
+/** A partial move splits the original cut for selection. Derive the split from
+ * authored moves so older plans, Undo and revisions need no extra saved state.
+ * Moving two groups together never implicitly joins them. */
+export function selectableCut(deck: Deck, index: number, unit: Unit): string[] {
+  let ids = deck.slides[index]!.units
+    .filter((u) => u.cut === unit.cut)
+    .map((u) => u.id);
+  for (let i = index; i >= 2 && ids.length > 1; i--) {
+    const motion = deck.slides[i]!.motion;
+    if (!motion) continue;
+    const moved = new Set(motion.ids);
+    const pickedMoved = moved.has(unit.id);
+    ids = ids.filter((id) => moved.has(id) === pickedMoved);
+  }
+  return ids;
+}
+
 export function selectedInBox(units: Unit[], a: Point, b: Point): string[] {
   return units
     .filter(

@@ -888,3 +888,131 @@ test("dragging the rear car onto a turnout keeps the front of the train on the m
   expect(Number(coordinates[2])).toBeCloseTo(200, 3);
   expect(Number(coordinates[3])).toBeCloseTo(0, 3);
 });
+
+test("switching keeps a set-out separate on reload and can collect it again", async ({
+  page,
+}) => {
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const next = () => click("+ Next step");
+  await page.goto("/");
+  await click("Skip guide");
+  await click("With siding");
+  await next();
+  await drop(page, "loco", 120, 380);
+  await drop(page, "loaded", 166, 380);
+  for (let i = 0; i < 3; i++) await click("+");
+  await next();
+  await click("Select all");
+  await drag(page, await at(page, 304, 380), await at(page, 852, 320));
+  await next();
+  await drag(page, await at(page, 640, 296), await at(page, 780, 344));
+  const chosen = page.locator(".drawing .chosen:not(.ghost)");
+  await expect(chosen).toHaveCount(3);
+  await drag(page, await at(page, 668, 320), await at(page, 120, 380));
+  const parked = (await savedData(page)).slides[3].units.slice(3);
+  expect(parked).toHaveLength(2);
+  await page.reload();
+  await click("Go to last step");
+  await next();
+  const units = page.locator(".drawing .equipment:not(.ghost)");
+  await units.nth(3).click();
+  await expect(chosen).toHaveCount(2);
+  await units.nth(0).click();
+  await units.nth(1).click({ modifiers: ["Shift"] });
+  await expect(chosen).toHaveCount(3);
+  await click("Set destination");
+  const target = await at(page, 668, 320);
+  await page.mouse.click(target.x, target.y);
+  const pickup = (await savedData(page)).slides[4];
+  expect(pickup.motion.ids).toHaveLength(3);
+  expect(pickup.units.slice(3)).toEqual(parked);
+  await next();
+  await units.nth(0).click();
+  await units.nth(1).click({ modifiers: ["Shift"] });
+  await expect(chosen).toHaveCount(3);
+  await units.nth(3).click({ modifiers: ["Shift"] });
+  await expect(chosen).toHaveCount(5);
+  await drag(page, await at(page, 668, 320), await at(page, 120, 380));
+  const collected = (await savedData(page)).slides[5];
+  expect(collected.motion.ids).toHaveLength(5);
+  for (const [i, u] of collected.units.entries()) {
+    expect(u.x).toBeCloseTo(120 + 46 * i, 0);
+    expect(u.y).toBeCloseTo(380);
+  }
+});
+
+test("switching by Shift-double-click adds just one car to the locomotive", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("button", { name: "+", exact: true }).click();
+  await drop(page, "loco", 134, 350);
+  await page.getByRole("button", { name: "+ Next step", exact: true }).click();
+  const units = page.locator(".drawing .equipment:not(.ghost)");
+  await units.nth(2).click();
+  await units.nth(0).dblclick({ modifiers: ["Shift"] });
+  await expect(page.locator(".drawing .chosen")).toHaveCount(2);
+  await drag(page, await at(page, 134, 350), await at(page, 90, 350));
+  const data = await savedData(page);
+  expect(data.slides[2].units[1]).toEqual(data.slides[1].units[1]);
+  expect(data.slides[2].units[0].x).toBeCloseTo(136, 0);
+});
+
+test("switching with a quick click then drag keeps the selected group", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("button", { name: "+", exact: true }).click();
+  await page.getByRole("button", { name: "+ Next step", exact: true }).click();
+  const from = await at(page, 180, 350);
+  const to = await at(page, 600, 350);
+  await page.mouse.click(from.x, from.y);
+  await drag(page, from, to);
+  const moved = (await savedData(page)).slides[2];
+  expect(moved.motion.ids).toHaveLength(2);
+  expect(moved.units[1].x).toBeCloseTo(646, 0);
+});
+
+test("switching setup can split a group onto a siding and extend only that pair", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Skip guide");
+  await click("With siding");
+  await click("+ Next step");
+  await drop(page, "loaded", 160, 380);
+  for (let i = 0; i < 3; i++) await click("+");
+  await drag(page, await at(page, 132, 358), await at(page, 228, 402));
+  await drag(page, await at(page, 160, 380), await at(page, 600, 320));
+  await click("+");
+  const units = (await savedData(page)).slides[1].units;
+  expect(units).toHaveLength(5);
+  expect(units[4].y).toBeCloseTo(320);
+  expect(units[4].x).toBeCloseTo(692, 0);
+  await click("+ Next step");
+  await page.locator(".drawing .equipment").nth(2).click();
+  await expect(page.locator(".drawing .chosen")).toHaveCount(2);
+});
+
+test("switching setup keeps parallel cuts apart when repositioning both", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Skip guide");
+  await click("With siding");
+  await click("+ Next step");
+  await drop(page, "loaded", 600, 380);
+  await drop(page, "empty", 600, 320);
+  await page.keyboard.press("Control+a");
+  await drag(page, await at(page, 600, 380), await at(page, 720, 380));
+  const units = (await savedData(page)).slides[1].units;
+  expect(units[0].x).toBeCloseTo(720, 0);
+  expect(units[0].y).toBeCloseTo(380);
+  expect(units[1].x).toBeCloseTo(720, 0);
+  expect(units[1].y).toBeCloseTo(320);
+});

@@ -15,6 +15,8 @@ On a fresh plan, choose **Try moving example** to watch a locomotive take three 
 3. **Show a move.** Choose **+ Next step** again, then **Select all**. Drag the locomotive onto the siding, or choose **Set destination** and tap where the circled unit should stop.
 4. **Watch it.** Choose **Preview step** to check the move. Add another step to reverse or move other cars. **Play plan** runs the whole sequence.
 
+**Leaving cars on a siding?** On a new step, drag a box around the locomotive and only the cars you want to take away. Move them clear. The cars you left behind are now a separate group. To pick them up, bring the locomotive back, add another step, select the locomotive and Shift-click the parked group. **Shift-double-click** adds just one car.
+
 **Download** saves a copy you can edit later. To share the animation, choose **Export → Animated HTML** for offline playback, or **Video** where supported. PDF, PowerPoint and still images are also available.
 
 See the [illustrated user guide](docs/user-guide.md) or choose **Help** in the editor.

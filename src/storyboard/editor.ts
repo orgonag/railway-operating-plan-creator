@@ -23,6 +23,8 @@ import {
   movementRoute,
   distance,
   animatedUnits,
+  repositionUnits,
+  selectableCut,
   selectedInBox,
   moveSlide,
   rebuildRemaining,
@@ -74,7 +76,9 @@ export function createStoryboard(root: HTMLElement): void {
   let pan: { x: number; y: number; view: typeof view } | null = null;
   let space = false;
   let canvasFocus = false;
-  let lastPick: { id: string; time: number } | undefined;
+  let lastPick:
+    | { id: string; time: number; add: boolean; previous: string[] }
+    | undefined;
   let history: string[] = [],
     redo: string[] = [],
     message = "Autosaves in this browser",
@@ -85,6 +89,7 @@ export function createStoryboard(root: HTMLElement): void {
     end: Point;
     ids: string[];
     unit?: string;
+    previousSelection?: string[];
     origin?: Point;
     side?: "a" | "b";
     add: boolean;
@@ -405,6 +410,7 @@ export function createStoryboard(root: HTMLElement): void {
     destinationAnchor = null;
     scrubbing = false;
     drag = null;
+    lastPick = undefined;
     pendingStart = null;
     hover = null;
     trackPreview = null;
@@ -1482,7 +1488,7 @@ export function createStoryboard(root: HTMLElement): void {
       ? "Preview this move or add a step for the next one."
       : selected.length
         ? "Drag the selection or choose Set destination."
-        : "Drag a group to move it. Use Select all for the whole train.";
+        : "Drag a box around just the equipment you want to move.";
   }
   function inspector(): void {
     guide.textContent = guidance();
@@ -1518,7 +1524,7 @@ export function createStoryboard(root: HTMLElement): void {
               ? "Click along the route in order. The start and end stay fixed."
               : slide().motion
                 ? "Drag the slider to inspect the route. To reverse or move other cars, add a new step."
-                : "Tap a group or double-tap one car. Drag a box for several, or use Select all for the whole train.";
+                : "Tap a group or double-tap one car. Shift-click to add a group. Select all includes parked cars.";
     props.append(h, help);
     if (
       index === 0 &&
@@ -1898,10 +1904,10 @@ export function createStoryboard(root: HTMLElement): void {
   root.addEventListener(
     "pointerdown",
     (e) => {
-      if (!svg.contains(e.target as Node)) {
-        lastAnnotationPick = undefined;
+      const target = e.target as Element;
+      if (!svg.contains(target)) lastAnnotationPick = undefined;
+      if (!svg.contains(target) || !target.closest("[data-unit]"))
         lastPick = undefined;
-      }
     },
     true,
   );
@@ -2042,27 +2048,19 @@ export function createStoryboard(root: HTMLElement): void {
       ?.getAttribute("data-unit");
     if (unit) {
       const u = slide().units.find((u) => u.id === unit)!;
-      const double =
-        lastPick?.id === unit && performance.now() - lastPick.time < 400;
-      lastPick = { id: unit, time: performance.now() };
-      if (double) {
-        selected = e.shiftKey ? [...new Set([...selected, unit])] : [unit];
-      } else if (e.shiftKey) {
-        const cut = slide()
-          .units.filter((v) => v.cut === u.cut)
-          .map((v) => v.id);
-        selected = [...new Set([...selected, ...cut])];
-      } else if (!selected.includes(unit))
-        selected = slide()
-          .units.filter((v) => v.cut === u.cut)
-          .map((v) => v.id);
+      const previousSelection = selected;
+      if (!selected.includes(unit)) {
+        const cut = selectableCut(deck, index, u);
+        selected = e.shiftKey ? [...new Set([...selected, ...cut])] : cut;
+      }
       drag = {
         kind: "units",
         start: p,
         end: p,
         ids: [...selected],
         unit,
-        add: false,
+        previousSelection,
+        add: e.shiftKey,
       };
       paint();
       inspector();
@@ -2070,22 +2068,6 @@ export function createStoryboard(root: HTMLElement): void {
       drag = { kind: "box", start: p, end: p, ids: [], add: e.shiftKey };
       if (!e.shiftKey) selected = [];
       paint();
-    }
-  });
-  svg.addEventListener("dblclick", (e) => {
-    if (!canAnnotate()) return;
-    const unit = (e.target as Element)
-      .closest("[data-unit]")
-      ?.getAttribute("data-unit");
-    const aid = (e.target as Element)
-      .closest("[data-annotation]")
-      ?.getAttribute("data-annotation");
-    if (aid) return;
-    if (unit && editable()) {
-      selected = e.shiftKey ? [...new Set([...selected, unit])] : [unit];
-      drag = null;
-      paint();
-      inspector();
     }
   });
   window.addEventListener("pointermove", (e) => {
@@ -2233,6 +2215,29 @@ export function createStoryboard(root: HTMLElement): void {
       return;
     }
     if (distance(d.start, p) < 4) {
+      // Only two completed taps count. A quick click then drag must keep
+      // the whole selection. Shift-double-click adds to the pre-click set.
+      if (d.kind === "units") {
+        const time = performance.now();
+        const unit = d.unit!;
+        if (
+          lastPick?.id === unit &&
+          lastPick.add === d.add &&
+          time - lastPick.time < 400
+        ) {
+          selected = d.add
+            ? [...new Set([...lastPick.previous, unit])]
+            : [unit];
+          lastPick = undefined;
+        } else {
+          lastPick = {
+            id: unit,
+            time,
+            add: d.add,
+            previous: d.previousSelection!,
+          };
+        }
+      }
       if (d.kind === "annotation") {
         const double =
           lastAnnotationPick &&
@@ -2348,32 +2353,12 @@ export function createStoryboard(root: HTMLElement): void {
       const destination = onTrack ?? { point: target, angle: anchor.angle };
       if (index === 1) {
         change(() => {
-          if (!onTrack) {
-            slide().units = slide().units.map((u) =>
-              d.ids.includes(u.id)
-                ? {
-                    ...u,
-                    x: u.x + target.x - anchor.x,
-                    y: u.y + target.y - anchor.y,
-                  }
-                : u,
-            );
-            return;
-          }
-          const a = (destination.angle * Math.PI) / 180,
-            old = (anchor.angle * Math.PI) / 180;
-          slide().units = slide().units.map((u) => {
-            if (!d.ids.includes(u.id)) return u;
-            const offset =
-              (u.x - anchor.x) * Math.cos(old) +
-              (u.y - anchor.y) * Math.sin(old);
-            return {
-              ...u,
-              x: destination.point.x + offset * Math.cos(a),
-              y: destination.point.y + offset * Math.sin(a),
-              angle: destination.angle,
-            };
-          });
+          slide().units = repositionUnits(
+            slide().units,
+            d.ids,
+            anchor,
+            destination,
+          );
         });
       } else if (index > 1) {
         setMovement(d.unit!, d.ids, destination.point);

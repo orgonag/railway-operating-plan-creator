@@ -1,6 +1,6 @@
 {
   "name": "railway-operating-plan-creator",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Build a rail operating plan, play it step by step, and share it.",
   "license": "Apache-2.0",

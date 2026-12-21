@@ -43,7 +43,7 @@ Click a cut and use **+ / −** in the inspector to change its car count. **Flip
 
 ![Three selected cars and their separate locomotive. Use the plus and minus buttons to change the number of cars.](images/02-place-train.png)
 
-You can show loaded cars arriving with a locomotive while empties wait on a customer track. Choose **+ Next step** when it looks right.
+To split a cut during setup, drag a box around a few cars and move them to another track. **+ / −** now adjusts that group separately. You can move equipment on parallel tracks together and keep the spacing between them. Choose **+ Next step** when the starting positions look right.
 
 ### Step 3 onward — One animation per step
 
@@ -51,15 +51,23 @@ The new slide copies the preceding equipment positions. Select the equipment tha
 
 | Action | Selection |
 | --- | --- |
-| **Select all** or Ctrl/⌘+A | All equipment, including locomotives |
-| Click a car | Its cut |
+| **Select all** or Ctrl/⌘+A | All equipment, including parked cars |
+| Click a car | Its current group |
 | Double-click a car | That individual car |
 | Drag a box | The individual cars inside it |
-| Hold Shift while selecting | Add to the existing selection, including a locomotive |
+| Shift-click or Shift-drag a box | Add a group, a locomotive or the cars in the box |
+| Shift-double-click | Add one car to the selection |
 
 **To move without dragging**, select the cars, choose **Set destination**, then tap where the circled unit should stop. **Cancel destination** lets you change your selection. On a phone, swipe the step list sideways to see other steps. The selection controls are below the canvas.
 
-For example, box-select five cars from a cut of ten, add the locomotive with Shift, and drag the selection to its destination. The editor suggests a path along connected tracks. Selected equipment moves together; unselected equipment stays put. Cars and locomotives may extend beyond track ends or move off track. Their actual positions and spacing carry into the next step. When track-following would distort the selection, it moves intact along the path. If a suggested route requires reversing, stop before the reversal and add the next movement on a new slide.
+**Set out and pick up cars**
+
+1. Shove a group of cars onto a siding. Choose **+ Next step**.
+2. Drag a box around the locomotive and the cars you want to take away. Pull them clear. The parked cars now form a separate group, even after you reopen the plan.
+3. Bring the locomotive back beside the parked cars on a later step. Choose **+ Next step** again.
+4. Select the locomotive and Shift-click each group you want to collect, or draw a box around them together. Check the selection count and drag the train out. Groups stay independently selectable after travelling together.
+
+The editor suggests a path along connected tracks. Unselected equipment stays put. Cars and locomotives may extend beyond track ends or move off track. Their actual positions and spacing carry into the next step. When track-following would distort the selection, it moves intact along the path. If a suggested route requires reversing, stop before the reversal and add the next movement on a new slide.
 
 ![The dashed path follows the turnout onto the siding.](images/03-create-movement.png)
 
