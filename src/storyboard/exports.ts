@@ -286,20 +286,32 @@ export function openExports(
     };
     if (disabled) b.dataset.unavailable = "true";
   }
-  option("Editable plan (JSON)", "Reopen and continue editing.", () =>
-    download(
-      "operating-plan.slides.json",
-      new Blob([exportedPlan(deck)], { type: "application/json" }),
-    ),
-  );
   option(
     "Animated HTML",
-    "Offline presentation with manual controls and autoplay.",
+    "Keep the animation and playback controls in one file. Opens offline in a browser.",
     () =>
       download(
         "operating-plan.html",
         new Blob([standalone(deck)], { type: "text/html" }),
       ),
+  );
+  const video = videoType();
+  option(
+    video ? `Video (${video.extension.toUpperCase()})` : "Video unavailable",
+    video
+      ? `Records in about ${Math.ceil(totalMs(deck) / 1000)} seconds. Keep this tab visible.`
+      : "This browser cannot record video. Choose Animated HTML for playback.",
+    () =>
+      recordVideo(deck, controller.signal, (text) => {
+        status.textContent = text;
+      }),
+    !video,
+  );
+  option("Editable plan (JSON)", "Reopen and continue editing.", () =>
+    download(
+      "operating-plan.slides.json",
+      new Blob([exportedPlan(deck)], { type: "application/json" }),
+    ),
   );
   option(
     "PDF — all steps",
@@ -446,17 +458,7 @@ export function openExports(
         );
       },
     );
-  const video = videoType();
-  option(
-    video ? `Video (${video.extension.toUpperCase()})` : "Video unavailable",
-    `Takes about ${Math.ceil(totalMs(deck) / 1000)} seconds. Keep this tab visible. For a quick animated export, choose HTML.`,
-    () =>
-      recordVideo(deck, controller.signal, (text) => {
-        status.textContent = text;
-      }),
-    !video,
-  );
-  dialog.append(close);
+  title.before(close);
   root.append(dialog);
   dialog.showModal();
 }

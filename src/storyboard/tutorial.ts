@@ -1,5 +1,10 @@
 const SEEN = "railway-welcome-v1";
-export function welcome(root: HTMLElement, force = false): void {
+export function welcome(
+  root: HTMLElement,
+  force: boolean,
+  onExample: (() => void) | undefined,
+  onDraw: () => void,
+): void {
   try {
     if (!force && localStorage.getItem(SEEN)) return;
   } catch {
@@ -9,23 +14,23 @@ export function welcome(root: HTMLElement, force = false): void {
   const items = [
     [
       ".story-steps .slide-card",
-      "1. Draw the site",
-      "Step 1 is your shared track layout. Finish the tracks before adding the next step; the layout then stays fixed.",
+      "Make a moving railway diagram",
+      "Draw the tracks, place a train, then drag it to show each move. Play or export your plan for free.",
     ],
     [
       ".story-tools",
       "Straight tracks, simple turnouts",
-      "Choose Track, then click a start and an end, or drag. Lines snap straight. Choose one of four turnout pictures, then place it on a track. Choose Select, drag a box around pieces, and press Delete. Shift-click adds to your selection.",
+      "Drag with Track or click each end. Choose Turnout and tap an existing line to add a branch. Switch to Select to reposition pieces.",
     ],
     [
-      ".story-steps .slide-card",
-      "2. Arrange the starting snapshot",
-      "Choose + Next step. Drag locomotives, loaded cars and empties onto tracks. Add cars with + and flip the direction as needed.",
+      ".step-actions",
+      "2. Place the train",
+      "Choose + Next step. Drag equipment onto a track or tap a tool and then a track. Select a car and use + to add more.",
     ],
     [
-      ".story-steps .slide-card",
-      "3 onward. One movement per step",
-      "Add the next step, select cars and drag them to their destination. Double-click for one car or drag a box for several. A reversal goes on another step.",
+      ".step-actions",
+      "3. Animate a move",
+      "Add a step. Use Select all or drag a box around the cars, then drag them to their destination. Preview the move before adding the next step.",
     ],
     [
       ".slide-timing",
@@ -50,10 +55,53 @@ export function welcome(root: HTMLElement, force = false): void {
     '<svg class="tour-arrow" aria-hidden="true"><defs><marker id="tour-tip" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0L8 3L0 6" fill="none" stroke="#e0c580"/></marker></defs><rect/><line marker-end="url(#tour-tip)"/></svg><section><small></small><h2></h2><p></p><div><button type="button" data-skip>Skip guide</button><button type="button" data-back>Back</button><button type="button" data-next>Next tip</button></div></section>';
   root.append(dialog);
   const card = dialog.querySelector("section")!;
+  const artwork = document.createElement("div");
+  artwork.className = "tour-yard";
+  artwork.setAttribute("aria-hidden", "true");
+  artwork.innerHTML = `<svg viewBox="0 0 440 142">
+    <defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#36434c"/></pattern></defs>
+    <rect width="440" height="142" fill="url(#dots)"/>
+    <g fill="none" stroke="#6e7d89" stroke-width="4" stroke-linecap="round">
+      <path d="M-5 95H445M145 95 202 43H397M26 124H92L123 95M396 36V50"/>
+      <path stroke="#eac575" stroke-dasharray="5 6" stroke-width="2.5" d="M143 89 199 37H351"/>
+    </g>
+    <g fill="#acbdca" font-size="10" font-family="monospace" letter-spacing="1.4"><text x="213" y="24">SIDING</text><text x="311" y="117">MAIN TRACK</text></g>
+    <g fill="#13191f" stroke="#eac575" stroke-width="2"><circle cx="145" cy="95" r="5"/><circle cx="123" cy="95" r="5"/></g>
+    ${[0, 1, 2, 3]
+      .map(
+        (i) => `<g transform="translate(${119 - 29 * i} 95)">
+      ${matchMedia("(prefers-reduced-motion: reduce)").matches ? "" : `<animateMotion path="M0 0H${26 + 29 * i}l57 -52H221" rotate="auto" dur="6s" repeatCount="indefinite" keyTimes="0;.13;.75;1" keyPoints="0;0;1;1" calcMode="linear"/>`}
+      <rect x="-12" y="-8" width="24" height="16" rx="3" fill="${i ? "#e8b453" : "#ed5946"}" stroke="#ffe3a3"/>
+      <path d="M-8 9h4m8 0h4" stroke="#98a7b4" stroke-width="3"/>
+      ${i ? '<path d="M-6-4v8m6-8v8m6-8v8" stroke="#a6752a"/>' : '<path d="M3-5 9 0 3 5Z" fill="white"/>'}
+    </g>`,
+      )
+      .join("")}
+  </svg>`;
+  const quick = document.createElement("div");
+  quick.className = "tour-start";
+  quick.innerHTML =
+    '<button type="button" data-draw>Draw tracks</button>' +
+    (onExample
+      ? '<button type="button" data-example>Try moving example</button>'
+      : "");
+  card.prepend(artwork);
+  card.querySelector("p")!.after(quick);
   let index = 0;
   function position(): void {
     const target = root.querySelector(items[index]![0]!) as HTMLElement;
     const rect = target.getBoundingClientRect();
+    const centered =
+      index === 0 ||
+      !target.clientHeight ||
+      window.innerWidth < 700 ||
+      rect.top < 0 ||
+      rect.bottom > window.innerHeight;
+    dialog.classList.toggle("centered", centered);
+    if (centered) {
+      card.removeAttribute("style");
+      return;
+    }
     const width = Math.min(380, window.innerWidth - 32);
     card.style.width = width + "px";
     card.style.left =
@@ -89,6 +137,7 @@ export function welcome(root: HTMLElement, force = false): void {
       line.setAttribute(k, String(v));
   }
   function show(): void {
+    dialog.classList.toggle("intro", index === 0);
     card.querySelector("small")!.textContent =
       `QUICK START ${index + 1} / ${items.length}`;
     card.querySelector("h2")!.textContent = items[index]![1]!;
@@ -96,7 +145,11 @@ export function welcome(root: HTMLElement, force = false): void {
     (card.querySelector("[data-back]") as HTMLButtonElement).disabled =
       index === 0;
     card.querySelector("[data-next]")!.textContent =
-      index === items.length - 1 ? "Start drawing" : "Next tip";
+      index === items.length - 1
+        ? onExample
+          ? "Start drawing"
+          : "Back to plan"
+        : "Next tip";
     position();
   }
   function close(): void {
@@ -109,14 +162,27 @@ export function welcome(root: HTMLElement, force = false): void {
     dialog.close();
     dialog.remove();
   }
+  card.querySelector("[data-draw]")!.textContent = onExample
+    ? "Draw tracks"
+    : "Back to plan";
+  card.querySelector("[data-draw]")!.addEventListener("click", () => {
+    close();
+    if (onExample) onDraw();
+  });
+  card.querySelector("[data-example]")?.addEventListener("click", () => {
+    close();
+    onExample?.();
+  });
   dialog.querySelector("[data-skip]")!.addEventListener("click", close);
   dialog.querySelector("[data-back]")!.addEventListener("click", () => {
     index--;
     show();
   });
   dialog.querySelector("[data-next]")!.addEventListener("click", () => {
-    if (index === items.length - 1) close();
-    else {
+    if (index === items.length - 1) {
+      close();
+      if (onExample) onDraw();
+    } else {
       index++;
       show();
     }
@@ -126,6 +192,6 @@ export function welcome(root: HTMLElement, force = false): void {
     close();
   });
   window.addEventListener("resize", position);
-  dialog.showModal();
   show();
+  dialog.showModal();
 }

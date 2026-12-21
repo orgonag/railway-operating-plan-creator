@@ -1,26 +1,23 @@
 # Railway Operating Plan Creator
 
-I wanted a simple way to draw a yard and show how the railway would service it, step by step. That's what this is: a free tool for making visual operating plans.
+I built this to show how a train moves through a yard. Draw your tracks, place the cars and animate each move. The editor and all exports are free. Everything runs in your browser without an account or installation.
 
-Draw the tracks, add your locomotive and cars, then move them one step at a time. Add notes and arrows where you need them. It works in your browser—no account or installation.
+**[Open the editor](https://orgonag.github.io/railway-operating-plan-creator/)**
 
-**[Try it here](https://orgonag.github.io/railway-operating-plan-creator/)**
+On a fresh plan, choose **Try moving example** to watch a locomotive take three loaded cars onto a siding. Drag the slider to see how the cars follow the turnout. You can edit the example or use **Undo** to go back.
 
-## How it works
+![A locomotive and three loaded cars moving from the main track to the mill siding. The dashed line shows their route.](docs/images/03-create-movement.png)
 
-1. **Draw the yard.** Add straight tracks, turnouts and labels. Select a piece to move or delete it.
-2. **Set the starting position.** Drag in the locomotive, loaded cars and empties.
-3. **Show the moves.** Click **+ Next step**, select the cars and drag them where they need to go. Adjust the suggested path if needed. One movement per step; reversing goes on the next step.
+## Make your first moving diagram
 
-![Draw your track layout.](docs/images/01-draw-tracks.png)
+1. **Draw the yard.** Drag across the grid or choose **With siding** for a ready-made layout.
+2. **Place a train.** Choose **+ Next step**, then **Add locomotive + 3 cars**. You can also drag individual cars and locomotives onto the tracks.
+3. **Show a move.** Choose **+ Next step** again, then **Select all**. Drag the locomotive onto the siding, or choose **Set destination** and tap where the circled unit should stop.
+4. **Watch it.** Choose **Preview step** to check the move. Add another step to reverse or move other cars. **Play plan** runs the whole sequence.
 
-![Move the cars and explain what happens.](docs/images/03-create-movement.png)
+**Download** saves a copy you can edit later. To share the animation, choose **Export → Animated HTML** for offline playback, or **Video** where supported. PDF, PowerPoint and still images are also available.
 
-Click **Preview step** to check a move or **Play plan** to watch the whole thing. Set a pause so people have time to read your notes.
-
-**Download** keeps an editable copy. **Export** gives you PDF, PowerPoint, images, video or an animated HTML file you can share.
-
-Need a hand? Click **Help** in the app or read the [user guide](docs/user-guide.md).
+See the [illustrated user guide](docs/user-guide.md) or choose **Help** in the editor.
 
 ## A quick disclaimer
 

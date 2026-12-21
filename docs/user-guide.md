@@ -1,14 +1,16 @@
 # Detailed user guide
 
-Draw a railway site, arrange the arriving train, and explain the service one animated step at a time. A slide canvas for the person writing the plan: no switching simulation or templates.
+Draw a railway site, arrange the arriving train, and explain the service one animated step at a time. Each step shows the positions you choose. The editor and exports are free.
 
 **[Open the live editor](https://orgonag.github.io/railway-operating-plan-creator/)**
 
 ## Your first plan
 
+On a fresh plan, **Try moving example** plays a train taking the mill siding. The example opens as an editable plan. Choose **Undo** to go back. If you already have a plan, **Download** it before choosing **New** to try the example.
+
 ### Step 1 — Draw the track layout
 
-Start from the blank page. Choose **Track**, then either click the start and click the end, or drag between them. A preview follows the pointer. With **Snap: on**, a line stays horizontal or vertical and snaps to the drawing grid and aligned connections. Press Escape to cancel an unfinished line. Hold Alt, or turn snapping off, for free-angle track.
+A blank plan opens with **Track** selected. Click each end or drag between them. You can also start with **Straight** or **With siding**. Both layouts use ordinary pieces that you can move, extend or delete. A preview follows the pointer. With **Snap: on**, a line stays horizontal or vertical and snaps to the drawing grid and aligned connections. Press Escape to cancel an unfinished line. Hold Alt, or turn snapping off, for free-angle track.
 
 Choose **Turnout** to reveal four small diagrams: **Right up**, **Right down**, **Left up**, and **Left down**. The dot is the connection point; the branch shows exactly where the turnout will go. Select a direction, then click an existing track or drag the Turnout tool onto it. A dashed preview follows the pointer: gold means clear, red means it cannot be placed there. The branch and its short exit are one selectable turnout.
 
@@ -27,15 +29,21 @@ To change or remove a piece:
 
 Add **End of track** markers at track ends, **Text** labels, and **Arrow** annotations. New annotations are selected automatically. Click an existing text label, arrow or end marker to select it; use **Delete annotation** or Delete/Backspace to remove that exact item. Double-click text or choose **Edit text** to change its wording. Drag selected annotations to reposition them; selected arrows have round handles to adjust either end. Undo/Redo restores annotation changes.
 
+![The four turnout directions above a layout with a main track and two branches.](images/01-draw-tracks.png)
+
 Finish the site before choosing **+ Next step**. The layout is shared by the whole plan and locks once the next step exists.
 
 ### Step 2 — Arrange the starting snapshot
 
-Drag **Locomotive**, **Loaded car**, or **Empty car** onto a track. Each drop creates an independent cut, so you can put equipment on several tracks.
+Choose **Add locomotive + 3 cars** to place a train on the longest track. This option appears when the layout has a long enough segment and you haven’t placed equipment yet. The locomotive and the group of three cars can move independently.
+
+To place equipment yourself, drag **Locomotive**, **Loaded car**, or **Empty car** onto a track. You can also tap a tool, then tap a track. Each drop creates an independent cut, so you can put equipment on several tracks.
 
 Click a cut and use **+ / −** in the inspector to change its car count. **Flip** changes which way it faces. **Loaded** and **Empty** change the selected cars. Select equipment and drag to reposition it; **Delete selected** removes it. Locomotives can be placed independently of cars.
 
-This is the initial situation: for example, loaded cars arriving with a locomotive while empties wait on a customer track. Choose **+ Next step** when it looks right.
+![Three selected cars and their separate locomotive. Use the plus and minus buttons to change the number of cars.](images/02-place-train.png)
+
+You can show loaded cars arriving with a locomotive while empties wait on a customer track. Choose **+ Next step** when it looks right.
 
 ### Step 3 onward — One animation per step
 
@@ -43,14 +51,19 @@ The new slide copies the preceding equipment positions. Select the equipment tha
 
 | Action | Selection |
 | --- | --- |
+| **Select all** or Ctrl/⌘+A | All equipment, including locomotives |
 | Click a car | Its cut |
 | Double-click a car | That individual car |
 | Drag a box | The individual cars inside it |
 | Hold Shift while selecting | Add to the existing selection, including a locomotive |
 
+**To move without dragging**, select the cars, choose **Set destination**, then tap where the circled unit should stop. **Cancel destination** lets you change your selection. On a phone, swipe the step list sideways to see other steps. The selection controls are below the canvas.
+
 For example, box-select five cars from a cut of ten, add the locomotive with Shift, and drag the selection to its destination. The editor suggests a path along connected tracks. Selected equipment moves together; unselected equipment stays put. Cars and locomotives may extend beyond track ends or move off track. Their actual positions and spacing carry into the next step. When track-following would distort the selection, it moves intact along the path. If a suggested route requires reversing, stop before the reversal and add the next movement on a new slide.
 
-Use **Preview step** to watch the movement. If the suggested route is wrong, choose **Edit path**, click waypoints on or off track along the route, and choose **Finish path**. **Reset path** restores the suggestion. **Clear movement** returns to the prior snapshot so you can start again.
+![The dashed path follows the turnout onto the siding.](images/03-create-movement.png)
+
+Use **Preview step** to watch the movement. Drag the slider to inspect any point in the move without saving a different position. Return it to 100% to continue editing. If the suggested route is wrong, choose **Edit path**, click waypoints on or off track along the route, and choose **Finish path**. **Reset path** restores the suggestion. **Clear movement** returns to the prior snapshot so you can start again.
 
 Each slide contains one continuous movement in one direction. **A reversal belongs on the next slide.** Add a title, instructions, arrows, or text to explain what happens. Continue adding steps until the service is complete.
 
@@ -76,17 +89,17 @@ Zoom and pan only change the view; authored positions stay unchanged. The drawin
 
 ## Pauses and presentation
 
-Set **Pause before next step (seconds)** to control how long the completed slide stays visible. **Apply pause to all steps** copies that value throughout the plan. The default is three seconds; zero advances immediately after movement finishes. You can enter up to 3600 seconds.
+Set **Pause after step** in seconds to control how long the completed slide stays visible. **Apply pause to all steps** copies that value throughout the plan. The default is three seconds; zero advances immediately after movement finishes. You can enter up to 3600 seconds.
 
 Movement duration is automatic. There is no movement-duration setting.
 
-**Play plan** starts at Step 1 and advances automatically, honoring each pause. **Present** provides a larger canvas with manual Previous/Next controls. **Preview step** plays only the current movement and then waits. Stop playback at any time.
+**Play plan** starts at Step 1 and advances automatically, honoring each pause. **Present** provides a larger canvas with manual Previous/Next controls. **Preview step** plays only the current movement and then waits. Stop playback at any time. **Exit presentation** or Escape brings you back to the step and zoom you were editing.
 
 ## Save and export
 
-A small **Tool by Orgo Nag · Visual use only** link at the bottom of the app opens the full disclaimer. Shared exports include a compact tool credit and visual-use notice; editable plan downloads include the same information as metadata. This credits the tool, not the author of your plan.
+A small **Built by Orgo Nag · Visual use only** link at the bottom of the app opens the full disclaimer. Shared exports include a compact tool credit and visual-use notice; editable plan downloads include the same information as metadata. This credits the tool, not the author of your plan.
 
-The editor automatically saves in the current browser and shows when saving finishes. Text is kept as you type, including if you press Escape. Undo keeps up to 50 recent editing snapshots.
+The editor automatically saves in the current browser and shows when saving finishes. Text is kept as you type, including if you press Escape. Undo keeps up to 50 recent editing snapshots. Outside text fields, use Ctrl/⌘+Z to undo and Ctrl/⌘+Shift+Z to redo.
 
 Two open tabs cannot silently overwrite each other: a stale tab shows a notice and keeps its working copy. Download that copy, or load the latest saved plan. Conflicting drafts remain recoverable after closing the tab. Recovery copies are retained so another active tab’s newer work cannot be deleted by restoring an older copy. If browser storage is full, the editor offers downloads and keeps a session fallback where possible; download before closing when saving fails.
 
@@ -96,7 +109,9 @@ Opening a plan automatically frames its content. Present and Play plan frame the
 
  **Download** saves an editable `.slides.json` backup; use **Open** to resume it on another browser or computer. Before **New**, download anything you want to keep as a separate plan.
 
-**Export** creates files on your device:
+**Export** creates files on your device. For a moving diagram, choose one of the two options at the top.
+
+![Export menu with Animated HTML and Video highlighted.](images/04-export-plan.png)
 
 | Format | Best for | What is included |
 | --- | --- | --- |
@@ -113,7 +128,7 @@ Static PDF, PNG and SVG exports fit the yard's shape; PowerPoint uses the availa
 
 ## A short guide when you need it
 
-An arrow-guided introduction appears on the first visit and after **New**. It points out the drawing tools, the first two setup steps, later movement slides, pause settings, zoom, and Export. Skip it at any time; **Help** reopens it. Once dismissed, it stays dismissed on normal refreshes in that browser.
+A quick start guide appears on the first visit and after **New**. It points out the drawing tools, the first two setup steps, later movement slides, pause settings, zoom, and Export. Skip it at any time; **Help** reopens it. Once dismissed, it stays dismissed on normal refreshes in that browser.
 
 ## Older plans
 

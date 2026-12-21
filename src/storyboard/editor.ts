@@ -1,6 +1,11 @@
 import { TOOL_CREDIT, FULL_NOTICE, exportedPlan } from "./notice";
 import {
   blank,
+  starterTracks,
+  starterTrain,
+  extendCut,
+  longestTrainTrack,
+  examplePlan,
   drawingBounds,
   turnoutTracks,
   validateTracks,
@@ -28,6 +33,7 @@ import {
 } from "./model";
 import { scene, points } from "./render";
 import { openExports } from "./exports";
+import { decorate } from "./icons";
 import { welcome } from "./tutorial";
 import { PlanStore, PLAN_KEY, RECOVERY_KEY, DRAFT_KEY } from "./storage";
 const KEY = PLAN_KEY;
@@ -43,6 +49,10 @@ export function createStoryboard(root: HTMLElement): void {
     presentation = false,
     token = 0;
   let revising = false;
+  let destinationAnchor: string | null = null;
+  let scrubbing = false;
+  let editingIndex = 0;
+  let timeline: HTMLInputElement | undefined;
   let editingView: typeof view | null = null;
   let store: PlanStore | undefined;
   let saveIssue = "";
@@ -65,7 +75,7 @@ export function createStoryboard(root: HTMLElement): void {
   let lastPick: { id: string; time: number } | undefined;
   let history: string[] = [],
     redo: string[] = [],
-    message = "Draw your track layout to begin.",
+    message = "Autosaves in this browser",
     manual: Point[] | null = null;
   let drag: {
     kind: string;
@@ -73,6 +83,7 @@ export function createStoryboard(root: HTMLElement): void {
     end: Point;
     ids: string[];
     unit?: string;
+    origin?: Point;
     side?: "a" | "b";
     add: boolean;
   } | null = null;
@@ -134,14 +145,54 @@ export function createStoryboard(root: HTMLElement): void {
   if (recoveredDrafts.length)
     saveIssue ||=
       "Unsaved recovery drafts are available below. Recovery copies are retained; download a copy for safekeeping.";
-  root.innerHTML =
-    '<div class="storyboard"><header class="story-header"><div class="brand">RAILWAY <span>OPERATING PLAN</span></div><input aria-label="Plan title" class="plan-title"><div class="file-actions"></div></header><nav class="story-tools" aria-label="Drawing tools"></nav><aside class="story-steps" aria-label="Steps"></aside><main class="story-main"><div class="slide-heading"><span class="phase"></span><input aria-label="Step title"></div><div class="drawing"><svg viewBox="0 0 1200 700" aria-label="Railway canvas" role="img"></svg></div><textarea aria-label="Step instructions" placeholder="Explain what happens in this step…"></textarea><div class="play-controls"></div></main><aside class="story-inspector"></aside><footer class="story-footer"><span class="story-status" role="status"></span><button class="tool-notice" type="button">Built by Orgo Nag · Visual use only</button></footer></div>';
+  if (!deck.tracks.length && deck.slides.length === 1 && !deck.labels.length)
+    tool = "track";
+  root.innerHTML = `
+    <div class="storyboard">
+      <header class="story-header">
+        <div class="brand">
+          <svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="9" fill="currentColor"/><path d="M6 24h24M7 24 22 10h8M10 20v8m16-8v8m0-22v8" stroke="#171914" fill="none" stroke-width="2.7"/></svg>
+          <span>Railway <strong>Operating Plan</strong></span>
+        </div>
+        <input aria-label="Plan title" class="plan-title" placeholder="Name your plan">
+        <div class="file-actions"></div>
+      </header>
+      <nav class="story-tools" aria-label="Drawing tools"></nav>
+      <aside class="story-steps" aria-label="Steps">
+        <h2>Plan steps <span></span></h2>
+        <div class="step-list"></div><div class="step-actions"></div>
+      </aside>
+      <main class="story-main">
+        <div class="slide-heading">
+          <div class="step-name"><span class="phase"></span><input aria-label="Step title" placeholder="Name this step"></div>
+          <div class="view-controls"></div>
+        </div>
+        <div class="drawing"><svg viewBox="0 0 1200 700" aria-label="Railway canvas" role="img"></svg></div>
+        <div class="canvas-guide" aria-live="polite"></div>
+        <div class="play-controls"></div>
+      </main>
+      <aside class="story-inspector" aria-label="Step settings">
+        <section class="selection-tools"></section>
+        <section class="step-details">
+          <h2>Step notes</h2>
+          <textarea aria-label="Step instructions" placeholder="What happens in this step?"></textarea>
+          <div class="slide-timing"></div>
+        </section>
+      </aside>
+      <footer class="story-footer">
+        <span class="story-status" role="status"></span>
+        <span class="canvas-hint">Scroll to pan &nbsp; · &nbsp; Ctrl/⌘ + scroll to zoom &nbsp; · &nbsp; Esc to cancel</span>
+        <button class="tool-notice" type="button">Built by Orgo Nag · Visual use only</button>
+      </footer>
+    </div>`;
   const shell = root.querySelector<HTMLElement>(".storyboard")!,
     tools = root.querySelector<HTMLElement>(".story-tools")!,
-    steps = root.querySelector<HTMLElement>(".story-steps")!,
-    props = root.querySelector<HTMLElement>(".story-inspector")!,
+    steps = root.querySelector<HTMLElement>(".step-list")!,
+    actions = root.querySelector<HTMLElement>(".step-actions")!,
+    guide = root.querySelector<HTMLElement>(".canvas-guide")!,
+    props = root.querySelector<HTMLElement>(".selection-tools")!,
     status = root.querySelector<HTMLElement>(".story-status")!,
-    svg = root.querySelector<SVGSVGElement>("svg")!,
+    svg = root.querySelector<SVGSVGElement>(".drawing svg")!,
     title = root.querySelector<HTMLInputElement>('[aria-label="Plan title"]')!,
     heading = root.querySelector<HTMLInputElement>(
       '[aria-label="Step title"]',
@@ -196,6 +247,10 @@ export function createStoryboard(root: HTMLElement): void {
         try {
           const restored = parseDeck(draft.raw);
           change(() => {
+            selected = [];
+            trackSelection = [];
+            revising = false;
+            tool = "select";
             deck = restored;
             index = 0;
             view = drawingBounds(deck);
@@ -229,9 +284,8 @@ export function createStoryboard(root: HTMLElement): void {
       e.returnValue = "";
     }
   });
-  const viewControls = document.createElement("div");
-  viewControls.className = "view-controls";
-  root.querySelector(".drawing")!.before(viewControls);
+  const files = root.querySelector<HTMLElement>(".file-actions")!;
+  const viewControls = root.querySelector<HTMLElement>(".view-controls")!;
   function updateView(): void {
     svg.setAttribute(
       "viewBox",
@@ -302,11 +356,6 @@ export function createStoryboard(root: HTMLElement): void {
     canvasFocus = !canvasFocus;
     render();
   });
-  const navigationHint = document.createElement("span");
-  navigationHint.textContent =
-    "Endless canvas · Wheel to pan · Ctrl/⌘ + wheel to zoom";
-  navigationHint.className = "canvas-hint";
-  viewControls.append(navigationHint);
   const panButton = button(viewControls, "Pan", () => {
     cancel();
     tool = tool === "pan" ? "select" : "pan";
@@ -314,9 +363,7 @@ export function createStoryboard(root: HTMLElement): void {
   });
   panButton.title = "Drag to pan; or hold Space while dragging";
   updateView();
-  const timing = document.createElement("div");
-  timing.className = "slide-timing";
-  controls.before(timing);
+  const timing = root.querySelector<HTMLElement>(".slide-timing")!;
   const slide = () => deck.slides[index]!;
   const canAnnotate = () => !presentation && !playing;
   const editable = () =>
@@ -333,6 +380,8 @@ export function createStoryboard(root: HTMLElement): void {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = label;
+    if ([files, tools, controls, viewControls].includes(parent))
+      decorate(b, label);
     b.disabled = disabled;
     b.addEventListener("click", fn);
     parent.append(b);
@@ -341,11 +390,14 @@ export function createStoryboard(root: HTMLElement): void {
   function tell(text: string): void {
     message = text;
     status.textContent = text;
+    if (!presentation) guide.textContent = text;
   }
   function cancel(): void {
     token++;
     playing = false;
     manual = null;
+    destinationAnchor = null;
+    scrubbing = false;
     drag = null;
     pendingStart = null;
     hover = null;
@@ -378,7 +430,9 @@ export function createStoryboard(root: HTMLElement): void {
       save();
     } catch (e) {
       deck = JSON.parse(previous) as Deck;
+      render();
       tell((e as Error).message);
+      return;
     }
     render();
   }
@@ -451,7 +505,7 @@ export function createStoryboard(root: HTMLElement): void {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  const files = root.querySelector<HTMLElement>(".file-actions")!;
+
   button(files, "New", () => {
     if (
       !window.confirm(
@@ -465,13 +519,14 @@ export function createStoryboard(root: HTMLElement): void {
       index = 0;
       selected = [];
       trackSelection = [];
-      tool = "select";
+      tool = "track";
+      revising = false;
       view = { x: 0, y: 0, width: 1200, height: 700 };
       updateView();
     });
     canvasFocus = false;
     render();
-    welcome(root, true);
+    showWelcome(true);
   });
   button(files, "Open", () => {
     const input = document.createElement("input");
@@ -487,6 +542,8 @@ export function createStoryboard(root: HTMLElement): void {
           deck = incoming;
           index = 0;
           selected = [];
+          trackSelection = [];
+          tool = "select";
           revising = false;
           view = drawingBounds(deck);
         });
@@ -519,24 +576,67 @@ export function createStoryboard(root: HTMLElement): void {
       tell("Review the marked steps before presenting.");
       return;
     }
-    presentation = !presentation;
-    if (presentation) {
-      editingView = { ...view };
-      view = drawingBounds(deck);
-    } else if (editingView) view = editingView;
-    selected = [];
-    index = 0;
-    render();
+    editingIndex = index;
+    presentation = true;
+    editingView = { ...view };
+    view = drawingBounds(deck);
+    choose(0);
   });
+  files
+    .querySelector('[aria-label="Download"]')!
+    .setAttribute("title", "Download a plan to edit again later");
+  files
+    .querySelector('[aria-label="Export"]')!
+    .setAttribute("title", "Export animation, video, slides or images");
   button(files, "Help", () => {
     canvasFocus = false;
     render();
-    welcome(root, true);
+    showWelcome(true);
   });
   const legacy = document.createElement("a");
   legacy.href = "?legacy=1";
   legacy.textContent = "Older plans";
-  files.append(legacy);
+  files.insertBefore(legacy, files.querySelector('[aria-label="Help"]'));
+  files.append(files.querySelector('[aria-label="Export"]')!);
+  function canTryExample(): boolean {
+    const first = deck.slides[0]!;
+    return (
+      deck.slides.length === 1 &&
+      !deck.tracks.length &&
+      !deck.labels.length &&
+      !first.annotations.length &&
+      !first.units.length &&
+      !first.text &&
+      first.pauseSeconds === undefined &&
+      first.title === "Track layout" &&
+      deck.title === "Untitled operating plan" &&
+      !recoveryRaw &&
+      !unreadableRaw &&
+      !recoveredDrafts.length
+    );
+  }
+  function tryExample(): void {
+    if (!canTryExample()) {
+      tell(
+        "Start a new blank plan to try the example. Download your current plan first.",
+      );
+      return;
+    }
+    change(() => {
+      deck = examplePlan();
+      index = 2;
+      tool = "select";
+      selected = [];
+      revising = false;
+      view = drawingBounds(deck);
+    });
+    preview();
+  }
+  function showWelcome(force = false): void {
+    welcome(root, force, canTryExample() ? tryExample : undefined, () =>
+      tools.querySelector<HTMLButtonElement>('[data-tool="track"]')?.click(),
+    );
+  }
   function bindText(
     input: HTMLInputElement | HTMLTextAreaElement,
     write: (value: string) => void,
@@ -553,10 +653,23 @@ export function createStoryboard(root: HTMLElement): void {
       }
       write(input.value);
       save();
+      if (input === heading) {
+        const caption = steps.querySelector(".current .step-caption");
+        if (caption) {
+          caption.textContent = heading.value || "Untitled step";
+          caption.parentElement!.title = heading.value;
+        }
+      }
+      const example = props.querySelector<HTMLButtonElement>(".try-example");
+      if (example) example.disabled = !canTryExample();
       const undoButton = Array.from(tools.querySelectorAll("button")).find(
         (b) => b.textContent === "Undo",
       );
       if (undoButton) undoButton.disabled = false;
+      const redoButton = tools.querySelector<HTMLButtonElement>(
+        '[aria-label="Redo"]',
+      );
+      if (redoButton) redoButton.disabled = true;
     };
     input.onblur = () => {
       textEditing = false;
@@ -578,6 +691,16 @@ export function createStoryboard(root: HTMLElement): void {
     };
   }
   function paint(units?: Unit[]): void {
+    svg.parentElement!.classList.toggle(
+      "draw-first",
+      !deck.tracks.length &&
+        !deck.labels.length &&
+        index === 0 &&
+        tool === "track" &&
+        !drag &&
+        !pendingStart &&
+        editable(),
+    );
     const drawingDeck = {
       ...deck,
       tracks: deck.tracks.map(
@@ -597,6 +720,39 @@ export function createStoryboard(root: HTMLElement): void {
       !playing && !presentation,
       view,
     );
+    if (
+      index === 1 &&
+      editable() &&
+      hover &&
+      ["loco", "loaded", "empty"].includes(tool)
+    ) {
+      const preview = snap(hover, deck.tracks);
+      if (preview && distance(preview.point, hover) <= 50) {
+        const outline = document.createElementNS(NS, "rect");
+        outline.setAttribute("x", "-19");
+        outline.setAttribute("y", "-10");
+        outline.setAttribute("width", "38");
+        outline.setAttribute("height", "20");
+        outline.setAttribute("rx", "3");
+        outline.setAttribute(
+          "fill",
+          tool === "loco"
+            ? "#ee664a"
+            : tool === "loaded"
+              ? "#edb957"
+              : "#171b22",
+        );
+        outline.setAttribute("stroke", "#8be6c6");
+        outline.setAttribute("stroke-width", "2");
+        outline.setAttribute("opacity", ".8");
+        outline.setAttribute("pointer-events", "none");
+        outline.setAttribute(
+          "transform",
+          `translate(${preview.point.x} ${preview.point.y}) rotate(${preview.angle})`,
+        );
+        svg.append(outline);
+      }
+    }
     if (index === 0 && editable()) {
       for (const track of drawingDeck.tracks) {
         const line = document.createElementNS(NS, "line");
@@ -641,6 +797,18 @@ export function createStoryboard(root: HTMLElement): void {
           c.dataset.side = side;
           svg.append(c);
         }
+      }
+    }
+    if (editable() && index > 0 && matchMedia("(pointer: coarse)").matches) {
+      // Increase the touch target perpendicular to the rail without covering neighbouring cars.
+      for (const car of svg.querySelectorAll(".equipment:not(.ghost)")) {
+        const hit = document.createElementNS(NS, "rect");
+        hit.setAttribute("x", "-22");
+        hit.setAttribute("width", "44");
+        hit.setAttribute("y", "-23");
+        hit.setAttribute("height", "46");
+        hit.setAttribute("fill", "transparent");
+        car.prepend(hit);
       }
     }
     if (canAnnotate()) {
@@ -750,6 +918,21 @@ export function createStoryboard(root: HTMLElement): void {
       marker.dataset.snapTarget = "true";
       svg.append(marker);
     }
+    if (destinationAnchor) {
+      const u = slide().units.find((v) => v.id === destinationAnchor);
+      if (u) {
+        const ring = document.createElementNS(NS, "circle");
+        ring.setAttribute("cx", String(u.x));
+        ring.setAttribute("cy", String(u.y));
+        ring.setAttribute("r", "28");
+        ring.setAttribute("fill", "none");
+        ring.setAttribute("stroke", "#79e2c0");
+        ring.setAttribute("stroke-width", "2");
+        ring.setAttribute("vector-effect", "non-scaling-stroke");
+        ring.setAttribute("pointer-events", "none");
+        svg.append(ring);
+      }
+    }
     if (manual && manual.length) {
       const p = document.createElementNS(NS, "polyline");
       p.setAttribute("points", points(manual));
@@ -789,14 +972,32 @@ export function createStoryboard(root: HTMLElement): void {
     annotationSelection = null;
     selected = [];
     trackSelection = [];
-    tool = "select";
+    tool =
+      index === 0 && !deck.tracks.length && !deck.labels.length && editable()
+        ? "track"
+        : "select";
     render();
   }
+  function keepCurrentVisible(): void {
+    const current = steps.querySelector<HTMLElement>(".current");
+    if (!current || !steps.clientWidth) return;
+    const card = current.getBoundingClientRect(),
+      area = steps.getBoundingClientRect();
+    if (card.bottom > area.bottom) steps.scrollTop += card.bottom - area.bottom;
+    if (card.top < area.top) steps.scrollTop -= area.top - card.top;
+    if (card.right > area.right) steps.scrollLeft += card.right - area.right;
+    if (card.left < area.left) steps.scrollLeft -= area.left - card.left;
+  }
+  new ResizeObserver(keepCurrentVisible).observe(steps);
   function render(): void {
     storageNotice();
     shell.classList.toggle("presenting", presentation);
     shell.classList.toggle("canvas-focus", canvasFocus && !presentation);
-    focusButton.textContent = canvasFocus ? "Restore panels" : "Expand canvas";
+    scrubbing = false;
+    const focusName = canvasFocus ? "Restore panels" : "Expand canvas";
+    focusButton.lastElementChild!.textContent = focusName;
+    focusButton.setAttribute("aria-label", focusName);
+    focusButton.title = focusName;
     focusButton.setAttribute("aria-pressed", String(canvasFocus));
     focusButton.disabled = presentation || playing;
     if (!annotations().some((a) => a.id === annotationSelection))
@@ -806,17 +1007,24 @@ export function createStoryboard(root: HTMLElement): void {
     );
     panButton.classList.toggle("active", tool === "pan");
     svg.style.cursor =
-      tool === "pan" ? "grab" : tool === "track" ? "crosshair" : "default";
+      tool === "pan"
+        ? "grab"
+        : tool !== "select" || destinationAnchor || manual
+          ? "crosshair"
+          : "default";
     title.value = deck.title;
     heading.value = slide().title;
     instructions.value = slide().text;
     heading.disabled = presentation || playing;
     instructions.disabled = presentation || playing;
-    title.disabled = playing;
+    title.disabled = playing || presentation;
+    if (presentation) controls.before(instructions);
+    else if (instructions.parentElement === controls.parentElement)
+      timing.before(instructions);
     timing.replaceChildren();
     if (!presentation) {
       const label = document.createElement("label");
-      label.textContent = "Pause before next step (seconds) ";
+      label.textContent = "Pause after step ";
       const input = document.createElement("input");
       input.type = "number";
       input.min = "0";
@@ -841,7 +1049,7 @@ export function createStoryboard(root: HTMLElement): void {
           slide().pauseSeconds = value;
         });
       };
-      label.append(input);
+      label.append(input, " sec");
       timing.append(label);
       button(
         timing,
@@ -855,15 +1063,16 @@ export function createStoryboard(root: HTMLElement): void {
       );
     }
     root.querySelector(".phase")!.textContent =
-      `STEP ${index + 1} / ${deck.slides.length} · ${index === 0 ? "DRAW THE SITE" : index === 1 ? "STARTING SNAPSHOT" : "ONE MOVEMENT"}`;
+      `STEP ${index + 1} / ${deck.slides.length} · ${index === 0 ? "LAYOUT" : index === 1 ? "EQUIPMENT" : "MOVEMENT"}`;
+    const oldScroll = { top: steps.scrollTop, left: steps.scrollLeft };
     steps.replaceChildren();
+    actions.replaceChildren();
+    shell.querySelector(".story-steps h2 span")!.textContent = String(
+      deck.slides.length,
+    );
     const frame = drawingBounds(deck);
     deck.slides.forEach((s, i) => {
-      const b = button(
-        steps,
-        `${i + 1}  ${s.title}${s.needsReview ? " · Review needed" : ""}`,
-        () => choose(i),
-      );
+      const b = button(steps, "", () => choose(i));
       b.className = i === index ? "slide-card current" : "slide-card";
       const thumb = document.createElementNS(NS, "svg");
       thumb.setAttribute(
@@ -871,10 +1080,25 @@ export function createStoryboard(root: HTMLElement): void {
         `${frame.x} ${frame.y} ${frame.width} ${frame.height}`,
       );
       thumb.innerHTML = scene(deck, i, undefined, [], false, frame);
-      b.prepend(thumb);
+      thumb.setAttribute("aria-hidden", "true");
+      if (i === index) b.setAttribute("aria-current", "step");
+      const num = document.createElement("span"),
+        caption = document.createElement("span");
+      num.className = "step-number";
+      num.textContent = String(i + 1);
+      caption.className = "step-caption";
+      caption.textContent = s.title || "Untitled step";
+      b.title = s.title;
+      b.append(thumb, num, caption);
+      if (s.needsReview) {
+        const review = document.createElement("small");
+        review.textContent = " · Review needed";
+        b.append(review);
+      }
     });
-    button(
-      steps,
+    steps.scrollTo(oldScroll.left, oldScroll.top);
+    const add = button(
+      actions,
       "+ Next step",
       () => {
         if (!deck.tracks.length) {
@@ -888,6 +1112,9 @@ export function createStoryboard(root: HTMLElement): void {
         cancel();
         change(() => {
           nextSlide(deck);
+          revising = false;
+          trackSelection = [];
+          annotationSelection = null;
           index = deck.slides.length - 1;
           selected = [];
           tool = "select";
@@ -897,20 +1124,45 @@ export function createStoryboard(root: HTMLElement): void {
         index !== deck.slides.length - 1 ||
         deck.slides.some((s) => s.needsReview),
     );
+    add.className = "primary next-step";
+    add.setAttribute("aria-label", "+ Next step");
+    const detail = document.createElement("small");
+    const reviewIndex = deck.slides.findIndex((s) => s.needsReview);
+    detail.textContent =
+      index === 0
+        ? "Place equipment"
+        : index === 1
+          ? "Create a movement"
+          : "Add a movement";
+    if (add.disabled && !presentation) {
+      add.hidden = true;
+      const jump = reviewIndex >= 0 ? reviewIndex : deck.slides.length - 1;
+      if (jump !== index)
+        button(
+          actions,
+          reviewIndex >= 0 ? "Review step " + (jump + 1) : "Go to last step",
+          () => choose(jump),
+        ).className = "primary";
+    }
+    add.append(detail);
     if (deck.slides.length > 1)
       button(
-        steps,
+        actions,
         "Remove last step",
         () => {
           cancel();
           change(() => {
             deck.slides.pop();
+            tool = "select";
+            trackSelection = [];
+            revising = false;
             index = deck.slides.length - 1;
             selected = [];
           });
         },
         presentation,
       );
+    keepCurrentVisible();
     tools.replaceChildren();
     button(
       tools,
@@ -922,6 +1174,10 @@ export function createStoryboard(root: HTMLElement): void {
           redo.push(JSON.stringify(deck));
           deck = JSON.parse(prev) as Deck;
           index = Math.min(index, deck.slides.length - 1);
+          tool = index === 0 && !deck.tracks.length ? "track" : "select";
+          revising = false;
+          if (index !== 0) trackSelection = [];
+          annotationSelection = null;
           selected = [];
           save();
           render();
@@ -939,6 +1195,10 @@ export function createStoryboard(root: HTMLElement): void {
           history.push(JSON.stringify(deck));
           deck = JSON.parse(next) as Deck;
           index = Math.min(index, deck.slides.length - 1);
+          tool = index === 0 && !deck.tracks.length ? "track" : "select";
+          revising = false;
+          if (index !== 0) trackSelection = [];
+          annotationSelection = null;
           selected = [];
           save();
           render();
@@ -968,6 +1228,7 @@ export function createStoryboard(root: HTMLElement): void {
         tools,
         names[t]!,
         () => {
+          cancel();
           tool = t;
           annotationSelection = null;
           pendingStart = null;
@@ -978,10 +1239,22 @@ export function createStoryboard(root: HTMLElement): void {
         ["select", "text", "arrow"].includes(t) ? !canAnnotate() : !editable(),
       );
       b.dataset.tool = t;
+      b.setAttribute("aria-pressed", String(tool === t));
+      if (t === "track" || t === "select")
+        b.title += t === "track" ? " (L)" : " (V)";
+      if (t === "select" && index > 1) {
+        button(
+          tools,
+          "Select all",
+          selectAllUnits,
+          !editable() || !slide().units.length,
+        ).title = "Select all equipment (Ctrl/⌘ A)";
+      }
       b.classList.toggle("active", tool === t);
       if (["loco", "loaded", "empty", "turnout", "end"].includes(t)) {
         b.addEventListener("pointerdown", (e) => {
           if (b.disabled) return;
+          cancel();
           tool = t;
           drag = {
             kind: "palette",
@@ -1010,33 +1283,73 @@ export function createStoryboard(root: HTMLElement): void {
     if (annotationSelection && canAnnotate())
       button(tools, "Delete annotation", deleteAnnotation);
     controls.replaceChildren();
-    button(controls, playing ? "Stop playback" : "▶ Play plan", () => {
-      if (playing) {
-        cancel();
-        render();
-      } else {
-        if (deck.slides.some((s) => s.needsReview)) {
-          tell("Review the marked steps before playback.");
-          return;
+    timeline = undefined;
+    const playPlan = button(
+      controls,
+      playing && presentation ? "Stop playback" : "▶ Play plan",
+      () => {
+        if (playing) {
+          cancel();
+          render();
+        } else {
+          if (deck.slides.some((s) => s.needsReview)) {
+            tell("Review the marked steps before playback.");
+            return;
+          }
+          if (!presentation) {
+            editingIndex = index;
+            editingView = { ...view };
+          }
+          revising = false;
+          tool = "select";
+          trackSelection = [];
+          annotationSelection = null;
+          view = drawingBounds(deck);
+          index = 0;
+          presentation = true;
+          preview(true);
         }
-        if (!presentation) editingView = { ...view };
-        view = drawingBounds(deck);
-        index = 0;
-        presentation = true;
-        preview(true);
-      }
-    });
+      },
+    );
+    playPlan.disabled = playing && !presentation;
     button(controls, "Previous", () => choose(index - 1), index === 0);
+    if (slide().motion && index > 1 && !slide().needsReview) {
+      const range = document.createElement("input");
+      range.type = "range";
+      range.min = "0";
+      range.max = "100";
+      range.value = playing ? "0" : "100";
+      range.title = "Drag to inspect this movement";
+      range.setAttribute("aria-label", "Movement progress");
+      range.disabled = playing || !!manual;
+      range.oninput = () => {
+        cancel();
+        scrubbing = range.valueAsNumber < 100;
+        const fraction = range.valueAsNumber / 100;
+        paint(
+          animatedUnits(
+            deck.slides[index - 1]!.units,
+            slide().motion!,
+            ease(fraction),
+          ),
+        );
+        guide.textContent = scrubbing
+          ? "Previewing " + range.value + "%. Return to 100% to edit."
+          : guidance();
+      };
+      timeline = range;
+      controls.append(range);
+    }
     button(
       controls,
-      playing ? "Stop" : "▶ Preview step",
+      playing && !presentation ? "Stop" : "▶ Preview step",
       () => {
         if (playing) {
           cancel();
           render();
         } else preview();
       },
-      !slide().motion,
+      !slide().motion || (playing && presentation),
     );
     button(
       controls,
@@ -1049,16 +1362,27 @@ export function createStoryboard(root: HTMLElement): void {
       },
       index === deck.slides.length - 1,
     );
-    if (presentation)
-      button(controls, "Exit presentation", () => {
-        presentation = false;
-        if (editingView) view = editingView;
-        cancel();
-        render();
-      });
+    if (presentation) button(controls, "Exit presentation", exitPresentation);
     inspector();
     status.textContent = message;
-    paint();
+    // Show the starting snapshot until the first animation frame arrives.
+    paint(
+      playing && index > 1 && slide().motion
+        ? deck.slides[index - 1]!.units
+        : undefined,
+    );
+  }
+  function exitPresentation(): void {
+    presentation = false;
+    if (editingView) view = editingView;
+    choose(editingIndex);
+  }
+  function selectAllUnits(): void {
+    cancel();
+    tool = "select";
+    annotationSelection = null;
+    selected = slide().units.map((u) => u.id);
+    render();
   }
   function deleteAnnotation(): void {
     change(() => {
@@ -1119,26 +1443,138 @@ export function createStoryboard(root: HTMLElement): void {
       b.classList.toggle("active", i === orientation);
     });
   }
+  function guidance(): string {
+    if (playing) return "Playing the movement…";
+    if (destinationAnchor)
+      return "Tap where the circled car should stop. Esc cancels.";
+    if (manual) return "Click waypoints, then choose Finish path.";
+    if (tool === "pan") return "Drag to pan. Choose Select to edit.";
+    if (tool === "text") return "Click where the label should appear.";
+    if (tool === "arrow") return "Drag from the tail to the tip of the arrow.";
+    if (slide().needsReview)
+      return "An earlier step changed. Review the marked steps in order.";
+    if (!editable())
+      return "Positions are locked. Choose Revise this step to change them.";
+    if (tool === "track")
+      return pendingStart
+        ? "Click the other end. Esc cancels."
+        : "Drag to draw track, or click once at each end.";
+    if (tool === "turnout")
+      return "Choose a direction, then click the track where the branch begins.";
+    if (tool === "end") return "Click near a track end to mark it.";
+    if (index === 0)
+      return deck.tracks.length
+        ? "Select a track to move it. Drag an endpoint to resize."
+        : "Choose Track to start drawing.";
+    if (index === 1 && tool === "select" && selected.length)
+      return "Drag to reposition. Choose Next step when the train is ready.";
+    if (index === 1)
+      return tool === "select"
+        ? "Drag equipment from the toolbar or choose it, then tap a track."
+        : "Tap a track to place this equipment.";
+    return slide().motion
+      ? "Preview this move or add a step for the next one."
+      : selected.length
+        ? "Drag the selection or choose Set destination."
+        : "Drag a group to move it. Use Select all for the whole train.";
+  }
   function inspector(): void {
+    guide.textContent = guidance();
     props.replaceChildren();
     const h = document.createElement("h2");
-    h.textContent =
-      index === 0
-        ? "Draw the railway"
-        : index === 1
-          ? "Arrange the snapshot"
-          : "Create the movement";
-    props.append(h);
+    h.textContent = slide().needsReview
+      ? "Review movement"
+      : playing
+        ? "Previewing movement"
+        : !editable()
+          ? "Saved positions"
+          : index === 0
+            ? "Draw the railway"
+            : index === 1
+              ? "Place equipment"
+              : manual
+                ? "Edit the route"
+                : slide().motion
+                  ? "Check the movement"
+                  : "Move the train";
     const help = document.createElement("p");
-    help.textContent =
-      !editable() && !presentation
-        ? "Track and equipment positions are preserved. Text, arrows, titles and instructions remain editable. Choose Revise this step to make corrections while preserving later slides."
+    help.textContent = playing
+      ? "This step will stop at its destination."
+      : !editable()
+        ? "You can still edit labels, notes and arrows. Revising positions keeps later steps for review."
         : index === 0
-          ? "Choose Track: click a start and an end, or drag. Lines snap straight. Choose a turnout direction, then place it on a track. Choose Select (V) to drag a line or box-select several. Nearby ends snap together. Delete removes selected pieces. Track (L) draws more lines; Alt bypasses snapping. Wheel to pan; Ctrl/⌘ + wheel to zoom. Keep drawing in any direction."
+          ? deck.tracks.length
+            ? "Add a turnout to branch off a track. Choose Next step when the layout is ready."
+            : "Drag across the grid to draw your first track, or start with a layout below."
           : index === 1
-            ? "Drag a locomotive, loaded car, or empty car from the toolbar onto any track. Each drop creates a separate cut."
-            : "Click a cut, double-click one car, or box-select individual cars. Shift adds to your selection. Drag the selection to its destination.";
-    props.append(help);
+            ? "Each drop makes a separate group. Select a car to add more with +."
+            : manual
+              ? "Click along the route in order. The start and end stay fixed."
+              : slide().motion
+                ? "Drag the slider to inspect the route. To reverse or move other cars, add a new step."
+                : "Tap a group or double-tap one car. Drag a box for several, or use Select all for the whole train.";
+    props.append(h, help);
+    if (
+      index === 0 &&
+      editable() &&
+      !deck.tracks.length &&
+      !annotationSelection
+    ) {
+      const starters = document.createElement("div");
+      starters.className = "starters";
+      props.append(starters);
+      for (const siding of [false, true]) {
+        const b = button(starters, siding ? "With siding" : "Straight", () =>
+          change(() => {
+            deck.tracks = starterTracks(siding);
+            tool = "select";
+            view = drawingBounds(deck);
+          }),
+        );
+        b.insertAdjacentHTML(
+          "afterbegin",
+          `<svg viewBox="0 0 96 38" aria-hidden="true"><path d="M7 26h82${siding ? "M30 26 44 12h34" : ""}" stroke="currentColor" fill="none" stroke-width="3" stroke-linecap="round"/></svg>`,
+        );
+      }
+      if (canTryExample())
+        button(props, "Try moving example", tryExample).className =
+          "try-example";
+    }
+    if (
+      index === 1 &&
+      editable() &&
+      !slide().units.length &&
+      !annotationSelection
+    ) {
+      const track = longestTrainTrack(deck.tracks);
+      if (track) {
+        const b = button(props, "Add locomotive + 3 cars", () =>
+          change(() => {
+            slide().units = starterTrain(track);
+            selected = slide()
+              .units.slice(1)
+              .map((u) => u.id);
+            tool = "select";
+            view = drawingBounds(deck);
+          }),
+        );
+        b.className = "try-train";
+        b.title =
+          "Start on the longest track, then adjust the cars with + and −";
+      }
+    }
+    if (
+      index === 0 &&
+      editable() &&
+      !trackSelection.length &&
+      !annotationSelection
+    ) {
+      const keys = document.createElement("p");
+      keys.className = "key-tips";
+      keys.innerHTML =
+        "<kbd>L</kbd> Draw track <kbd>V</kbd> Select<br><kbd>Alt</kbd> Draw at any angle";
+      props.append(keys);
+    }
     if (
       !presentation &&
       !playing &&
@@ -1242,8 +1678,21 @@ export function createStoryboard(root: HTMLElement): void {
     if (selected.length) {
       const p = document.createElement("p");
       p.textContent = `${selected.length} selected`;
+      p.className = "selection-count";
       props.append(p);
+      if (index > 1 && editable() && !manual && !slide().needsReview) {
+        button(
+          props,
+          destinationAnchor ? "Cancel destination" : "Set destination",
+          () => {
+            destinationAnchor = destinationAnchor ? null : selected[0]!;
+            tool = "select";
+            render();
+          },
+        ).className = "target-button";
+      }
       button(props, "Clear selection", () => {
+        destinationAnchor = null;
         selected = [];
         render();
       });
@@ -1278,35 +1727,39 @@ export function createStoryboard(root: HTMLElement): void {
           row.append(count);
           button(row, "+", () =>
             change(() => {
-              const last = units[units.length - 1]!,
-                r = (last.angle * Math.PI) / 180;
-              const u = {
-                ...last,
-                id: id(),
-                x: last.x + 46 * Math.cos(r),
-                y: last.y + 46 * Math.sin(r),
-              };
-              slide().units.push(u);
+              slide().units.push(
+                extendCut(units[units.length - 1]!, slide().units),
+              );
               selected = slide()
                 .units.filter((u) => u.cut === cut)
                 .map((u) => u.id);
             }),
           );
         }
-        button(props, "Loaded", () =>
-          change(() => {
-            slide()
-              .units.filter((u) => selected.includes(u.id) && u.kind !== "loco")
-              .forEach((u) => (u.kind = "loaded"));
-          }),
-        );
-        button(props, "Empty", () =>
-          change(() => {
-            slide()
-              .units.filter((u) => selected.includes(u.id) && u.kind !== "loco")
-              .forEach((u) => (u.kind = "empty"));
-          }),
-        );
+        if (
+          slide().units.some(
+            (u) => selected.includes(u.id) && u.kind !== "loco",
+          )
+        ) {
+          button(props, "Loaded", () =>
+            change(() => {
+              slide()
+                .units.filter(
+                  (u) => selected.includes(u.id) && u.kind !== "loco",
+                )
+                .forEach((u) => (u.kind = "loaded"));
+            }),
+          );
+          button(props, "Empty", () =>
+            change(() => {
+              slide()
+                .units.filter(
+                  (u) => selected.includes(u.id) && u.kind !== "loco",
+                )
+                .forEach((u) => (u.kind = "empty"));
+            }),
+          );
+        }
         button(props, "Delete selected", () =>
           change(() => {
             slide().units = slide().units.filter(
@@ -1319,12 +1772,13 @@ export function createStoryboard(root: HTMLElement): void {
     }
     if (slide().motion && editable() && !slide().needsReview) {
       button(props, "Edit path", () => {
+        cancel();
+        tool = "select";
         manual = [copy(slide().motion!.path[0]!)];
         tell(
           "Click along the intended path, on or off track, then Finish path. Reversals need another slide.",
         );
-        paint();
-        inspector();
+        render();
       });
       if (manual)
         button(props, "Finish path", () => {
@@ -1446,6 +1900,11 @@ export function createStoryboard(root: HTMLElement): void {
     true,
   );
   svg.addEventListener("pointerdown", (e) => {
+    if (scrubbing) {
+      render();
+      tell("Returned to the end of the movement for editing.");
+      return;
+    }
     if (e.button === 1 || space || tool === "pan") {
       e.preventDefault();
       pan = { x: e.clientX, y: e.clientY, view: { ...view } };
@@ -1453,6 +1912,12 @@ export function createStoryboard(root: HTMLElement): void {
     }
     if (e.button !== 0 || !canAnnotate()) return;
     const p = point(e);
+    if (destinationAnchor && editable()) {
+      const anchor = destinationAnchor;
+      destinationAnchor = null;
+      setMovement(anchor, selected, dropTarget(p, e.altKey)?.point ?? p);
+      return;
+    }
     if (manual) {
       const s = snap(p, deck.tracks);
       const target =
@@ -1516,6 +1981,7 @@ export function createStoryboard(root: HTMLElement): void {
     if ((tool === "track" && editable()) || tool === "arrow") {
       drag = {
         kind: tool,
+        origin: pendingStart ?? p,
         start: pendingStart ?? grid(p, e.altKey),
         end: p,
         ids: [],
@@ -1628,6 +2094,7 @@ export function createStoryboard(root: HTMLElement): void {
       updateView();
       return;
     }
+    if (scrubbing || playing || presentation) return;
     hover = point(e);
     if (pendingStart && !drag) {
       drag = {
@@ -1648,7 +2115,17 @@ export function createStoryboard(root: HTMLElement): void {
       return;
     }
     if (!drag || drag.kind === "palette") {
-      if (tool === "turnout") paint();
+      if (["turnout", "loco", "loaded", "empty"].includes(tool)) {
+        const bounds = svg.getBoundingClientRect();
+        if (
+          e.clientX < bounds.left ||
+          e.clientX > bounds.right ||
+          e.clientY < bounds.top ||
+          e.clientY > bounds.bottom
+        )
+          hover = null;
+        paint();
+      }
       return;
     }
     drag.end =
@@ -1680,8 +2157,14 @@ export function createStoryboard(root: HTMLElement): void {
       }
       paint();
     } else if (drag.kind === "units") {
-      const dx = drag.end.x - drag.start.x,
-        dy = drag.end.y - drag.start.y;
+      const anchor = slide().units.find((u) => u.id === drag!.unit)!;
+      const raw = {
+        x: anchor.x + drag.end.x - drag.start.x,
+        y: anchor.y + drag.end.y - drag.start.y,
+      };
+      const snapped = dropTarget(raw, e.altKey)?.point ?? raw;
+      const dx = snapped.x - anchor.x,
+        dy = snapped.y - anchor.y;
       paint(
         slide().units.map((u) =>
           drag!.ids.includes(u.id) ? { ...u, x: u.x + dx, y: u.y + dy } : u,
@@ -1736,9 +2219,10 @@ export function createStoryboard(root: HTMLElement): void {
       inspector();
       return;
     }
-    if (d.kind === "track" && distance(d.start, p) < 4) {
+    if (d.kind === "track" && distance(d.origin ?? d.start, p) < 4) {
       pendingStart = d.start;
-      tell("Start set. Click the other end; Escape cancels.");
+      guide.textContent = guidance();
+      tell("Start set. Click the other end or press Esc to cancel.");
       paint();
       return;
     }
@@ -1854,15 +2338,8 @@ export function createStoryboard(root: HTMLElement): void {
         x: anchor.x + p.x - d.start.x,
         y: anchor.y + p.y - d.start.y,
       };
-      const nearest = snap(target, deck.tracks);
-      const onTrack =
-        snapping &&
-        !e.altKey &&
-        nearest &&
-        distance(nearest.point, target) < 24;
-      const destination = onTrack
-        ? nearest!
-        : { point: target, angle: anchor.angle };
+      const onTrack = dropTarget(target, e.altKey);
+      const destination = onTrack ?? { point: target, angle: anchor.angle };
       if (index === 1) {
         change(() => {
           if (!onTrack) {
@@ -1893,45 +2370,50 @@ export function createStoryboard(root: HTMLElement): void {
           });
         });
       } else if (index > 1) {
-        const before = deck.slides[index - 1]!.units.find(
-          (u) => u.id === d.unit,
-        )!;
-        const m = slide().motion;
-        if (
-          m &&
-          (m.ids.length !== d.ids.length ||
-            m.ids.some((i) => !d.ids.includes(i)))
-        ) {
-          tell(
-            "One cut moves per slide. Add the next step, or clear this movement first.",
-          );
-          paint();
-          return;
-        }
-        if (
-          !before ||
-          d.ids.some(
-            (id) => !deck.slides[index - 1]!.units.some((u) => u.id === id),
-          )
-        ) {
-          tell(
-            "Some equipment was removed in an earlier step. Use previous snapshot, then select equipment again.",
-          );
-          paint();
-          return;
-        }
-        const path = movementRoute(deck.tracks, before, destination.point);
-        change(() =>
-          moveSlide(
-            deck,
-            index,
-            [d.unit!, ...d.ids.filter((i) => i !== d.unit)],
-            path,
-          ),
-        );
+        setMovement(d.unit!, d.ids, destination.point);
       }
     }
   });
+  function dropTarget(target: Point, bypass: boolean) {
+    const nearest = snapping && !bypass ? snap(target, deck.tracks) : undefined;
+    return nearest && distance(nearest.point, target) < 24
+      ? nearest
+      : undefined;
+  }
+  function setMovement(
+    anchor: string,
+    ids: string[],
+    destination: Point,
+  ): void {
+    const prior = deck.slides[index - 1]!.units;
+    const before = prior.find((u) => u.id === anchor);
+    const m = slide().motion;
+    if (
+      m &&
+      (m.ids.length !== ids.length || m.ids.some((id) => !ids.includes(id)))
+    ) {
+      render();
+      tell(
+        "One group moves per step. Add the next step, or clear this movement first.",
+      );
+      return;
+    }
+    if (!before || ids.some((id) => !prior.some((u) => u.id === id))) {
+      render();
+      tell(
+        "Some equipment was removed in an earlier step. Use previous snapshot, then select equipment again.",
+      );
+      return;
+    }
+    change(() =>
+      moveSlide(
+        deck,
+        index,
+        [anchor, ...ids.filter((id) => id !== anchor)],
+        movementRoute(deck.tracks, before, destination),
+      ),
+    );
+  }
   svg.addEventListener(
     "wheel",
     (e) => {
@@ -1963,18 +2445,38 @@ export function createStoryboard(root: HTMLElement): void {
     pan = null;
   });
   window.addEventListener("keydown", (e) => {
-    if (root.querySelector("dialog[open]")) return;
+    if (document.querySelector("dialog[open]")) return;
     const typing =
       e.target instanceof HTMLInputElement ||
       e.target instanceof HTMLTextAreaElement;
+    if (!typing && e.key === "Escape" && presentation) {
+      exitPresentation();
+      return;
+    }
+    if (!typing && (e.ctrlKey || e.metaKey) && canAnnotate()) {
+      const key = e.key.toLowerCase();
+      if (key === "z" || key === "y") {
+        e.preventDefault();
+        const command = key === "z" && !e.shiftKey ? "Undo" : "Redo";
+        tools
+          .querySelector<HTMLButtonElement>(`[aria-label="${command}"]`)
+          ?.click();
+        return;
+      }
+      if (key === "a" && index > 0 && editable()) {
+        e.preventDefault();
+        selectAllUnits();
+        return;
+      }
+    }
     if (
       !typing &&
       !e.ctrlKey &&
       !e.metaKey &&
       !e.altKey &&
-      index === 0 &&
       canAnnotate() &&
-      ["v", "l"].includes(e.key.toLowerCase())
+      (e.key.toLowerCase() === "v" ||
+        (index === 0 && editable() && e.key.toLowerCase() === "l"))
     ) {
       e.preventDefault();
       cancel();
@@ -2025,8 +2527,9 @@ export function createStoryboard(root: HTMLElement): void {
       deleteAnnotation();
       return;
     }
-    if (e.key === "Escape" && !typing) {
+    if (e.key === "Escape" && (!typing || e.target === timeline)) {
       annotationSelection = null;
+      if (pendingStart) tell("Drawing cancelled.");
       cancel();
       tool = "select";
       selected = [];
@@ -2048,6 +2551,7 @@ export function createStoryboard(root: HTMLElement): void {
       });
     }
   });
+  const ease = (t: number) => t * t * (3 - 2 * t);
   function preview(autoplay = false): void {
     if (
       (autoplay ? deck.slides : deck.slides.slice(0, index + 1)).some(
@@ -2060,6 +2564,7 @@ export function createStoryboard(root: HTMLElement): void {
     if (!autoplay && (!slide().motion || index < 2)) return;
     cancel();
     playing = true;
+    tool = "select";
     selected = [];
     render();
     const run = ++token;
@@ -2070,12 +2575,13 @@ export function createStoryboard(root: HTMLElement): void {
         elapsed = now - start,
         move = movementMs(current, index);
       const t = move ? Math.min(1, elapsed / move) : 1;
+      if (timeline) timeline.value = String(t * 100);
       paint(
         current.motion && index > 1
           ? animatedUnits(
               deck.slides[index - 1]!.units,
               current.motion,
-              t * t * (3 - 2 * t),
+              ease(t),
             )
           : current.units,
       );
@@ -2094,5 +2600,5 @@ export function createStoryboard(root: HTMLElement): void {
     requestAnimationFrame(frame);
   }
   render();
-  welcome(root);
+  showWelcome();
 }

@@ -978,3 +978,90 @@ export function validateTracks(
     }
   }
 }
+
+/** Editable starting points use the same geometry and movement rules as a hand-drawn plan. */
+export function starterTracks(siding: boolean): Track[] {
+  const line = (x: number, y: number, end: number): Track => ({
+    id: id(),
+    a: { x, y },
+    b: { x: end, y },
+  });
+  const main = line(80, 380, 1120);
+  if (!siding) return [main];
+  return [main, ...turnoutTracks({ x: 340, y: 380 }, 0), line(540, 320, 920)];
+}
+
+// Leave room for all four centres and both end overhangs on the same segment.
+export function longestTrainTrack(tracks: Track[]): Track | undefined {
+  let best: Track | undefined;
+  let length = 180;
+  for (const track of tracks) {
+    const d = distance(track.a, track.b);
+    if (d >= length) {
+      best = track;
+      length = d;
+    }
+  }
+  return best;
+}
+
+export function starterTrain(track: Track): Unit[] {
+  const { a, b } = track;
+  const length = distance(a, b);
+  const dx = (b.x - a.x) / length,
+    dy = (b.y - a.y) / length;
+  const cars = id();
+  return [0, 1, 2, 3].map((i) => {
+    const offset = Math.min(186, length - 21) - i * 46;
+    return {
+      id: id(),
+      cut: i === 0 ? id() : cars,
+      kind: i === 0 ? "loco" : "loaded",
+      x: a.x + offset * dx,
+      y: a.y + offset * dy,
+      angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+      flipped: false,
+    };
+  });
+}
+
+/** A train may be ordered nose to tail or tail to nose. Grow at the free end. */
+export function extendCut(last: Unit, equipment: Unit[]): Unit {
+  const radians = (last.angle * Math.PI) / 180;
+  const dx = 46 * Math.cos(radians),
+    dy = 46 * Math.sin(radians);
+  const forward = { x: last.x + dx, y: last.y + dy };
+  const back = { x: last.x - dx, y: last.y - dy };
+  const occupied = (point: Point) =>
+    equipment.some((u) => distance(u, point) < 20);
+  const position = occupied(forward) && !occupied(back) ? back : forward;
+  return { ...last, ...position, id: id() };
+}
+
+export function examplePlan(): Deck {
+  const deck = blank();
+  deck.title = "Mill siding";
+  deck.tracks = starterTracks(true);
+  const label = (text: string, x: number, y: number): Annotation => ({
+    id: id(),
+    kind: "text",
+    text,
+    a: { x, y },
+    b: { x, y },
+  });
+  deck.labels = [label("Mill siding", 677, 272), label("Main track", 92, 430)];
+  deck.slides[0]!.pauseSeconds = 1;
+  const start = nextSlide(deck);
+  start.title = "Arrive with three loads";
+  start.units = starterTrain(deck.tracks[0]!);
+  const move = nextSlide(deck);
+  move.title = "Take the siding";
+  move.text = "Move the locomotive and three loaded cars onto the mill siding.";
+  moveSlide(
+    deck,
+    2,
+    start.units.map((u) => u.id),
+    movementRoute(deck.tracks, start.units[0]!, { x: 838, y: 320 }),
+  );
+  return deck;
+}
